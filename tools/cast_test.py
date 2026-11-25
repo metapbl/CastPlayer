@@ -1279,8 +1279,16 @@ def _reconnect_cases(check: Callable[[str, bool, str], None]) -> None:
     def window():
         return CastManager.RECONNECT_FOR == 120.0, f"RECONNECT_FOR {CastManager.RECONNECT_FOR}"
 
+    def late():
+        ev = run(fails=5)                        # 기한(0.6초) 안 마지막 시도에서야 돌아옴
+        t = [x[0] for x in ev["tries"]]
+        frac = (t[-1] - t[0]) / 0.6 if len(t) > 1 else 0.0
+        ok = len(ev["connected"]) == 1 and ev["disconnected"] == 0 and frac >= 0.75
+        return ok, f"시도 {len(t)}회, 성공 시점 기한의 {frac:.0%}, 연결 {len(ev['connected'])}회"
+
     for name, fn in (("F6-3 다시 연결 기한은 끊긴 뒤 120초 (D137)", window),
                      ("F6-3 다시 연결 중 검색에 같은 기기가 새 IP로 보이면 그 IP로 시도 (D137)", new_ip),
+                     ("F6-3 기한 끝 무렵(90초 넘어서)에 돌아와도 조작 없이 연결 (D137)", late),
                      ("다시 연결: 기한까지 같은 간격으로 마지막 IP에 시도한 뒤 포기", give_up),
                      ("다시 연결: 도중 성공 → 끊김 기억 유지한 채 연결 알림", succeed),
                      ("다시 연결: 사용자가 끊으면 시도 중단", user_cut)):
@@ -1982,6 +1990,8 @@ def _lost_cases(check: Callable[[str, bool, str], None]) -> None:
         w, cm, ctrl, bridge = _gui(loaded=True)
         dev = cm.device
         assert dev is not None                 # loaded면 연결된 상태
+        bridge.devices_changed.emit([dev])     # 목록에 이미 있음 (포기해도 목록은 남음)
+        QApplication.processEvents()
         bridge.media_status.emit(PlaybackState("PAUSED" if paused else "PLAYING", 1500.0, 6000.0, None))
         cm.drop(1500.0, paused)
         bridge.connection_lost.emit(dev)
@@ -2037,6 +2047,17 @@ def _lost_cases(check: Callable[[str, bool, str], None]) -> None:
     after_other = w.btn_connect.text()
     other_loads = len(cm.loads)
     _close(w)
+    w, cm, ctrl, bridge = _gui()               # 송출하던 파일 없음
+    dev = _dev()
+    _connect(w, cm, bridge, dev)
+    bridge.connection_lost.emit(dev)
+    cm.device = None
+    bridge.disconnected.emit()
+    QApplication.processEvents()
+    bare = w.statusBar().currentMessage()
+    _close(w)
+    check("F6-4 송출하던 파일이 없었으면 포기 안내는 [연결] (D139)",
+          bare == "기기에 다시 연결하지 못했습니다. [연결]을 눌러 주세요.", bare)
     check("F6-8 일시정지 중이었으면 일시정지로 이어짐, 연결 해제·다른 기기 연결 뒤에는 [연결] (D140, F6-5)",
           paused_ok and after_cut == "연결" and after_other == "연결" and other_loads == 0,
           f"일시정지 {paused_ok}, 연결 해제 뒤 {after_cut!r}, 다른 기기 뒤 원래 기기 {after_other!r}, 요청 {other_loads}")
@@ -2845,6 +2866,15 @@ def _bg_subs_cases(check: Callable[[str, bool, str], None]) -> None:
             check("F2-15 추출 중 정지 → 다시 재생하면 재생 요청 먼저, 추출 다시 시작 (D116)",
                   len(cm.loads) > n0 and again == ["추출 중"] and done == [True],
                   f"요청 {len(cm.loads) - n0}개, 재생 직후 {again}, 끝난 뒤 고를 수 있음 {done}")
+            cm, ctrl, _ = run("eng", release=True)
+            cm.drop(1234.0, False)
+            ctrl.mark_lost()
+            had = ctrl.lost_point is not None
+            ctrl.load(PlaylistItem(files["kor"]))   # 끊김 기억이 남은 채 다른 파일
+            gone = ctrl.lost_point is None
+            rec = ctrl.recover()
+            check("F6-6 끊김 기억이 남은 채 다른 파일을 열면 옛 위치를 쓰지 않음 (D058, D140)",
+                  had and gone and not rec, f"기억 {had} → 연 뒤 {'지워짐' if gone else '남음'}, 복구 {rec}")
         finally:
             player_mod.extract_embedded, player_mod.cached_embedded, player_mod.SUB_WAIT = saved
             gate.set()

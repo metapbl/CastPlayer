@@ -221,6 +221,7 @@ class MainWindow(QMainWindow):
         self._auto_tried = False
         self._reconnect_uuid: UUID | None = None
         self._resume_uuid: UUID | None = None    # 다시 연결을 포기한 기기 → [이어서 재생] (D139, D140)
+        self._resume_seen = False                # 포기한 뒤 그 기기가 검색에 다시 보였음
         self._seek_acc = 0.0
         self._vol_updating = False
         self._conn_extra: tuple[str, dict] = ("", {})   # 연결 상태 뒤 글 (키, 채울 값)
@@ -630,8 +631,8 @@ class MainWindow(QMainWindow):
                                else tr("먼저 기기를 연결하세요"))
         dev = self.cm.device
         here = dev is not None and self.dev_combo.currentData() == dev.uuid
-        resume = (dev is None and self._resume_uuid is not None and self.ctrl.lost_point is not None
-                  and self.dev_combo.currentData() == self._resume_uuid)   # 포기 뒤 (D139, D140)
+        resume = (dev is None and self._resume_seen and self.ctrl.lost_point is not None
+                  and self.dev_combo.currentData() == self._resume_uuid)   # 포기 뒤 다시 보임 (D139, D140)
         self.btn_connect.setText(tr("연결 해제") if here else tr("이어서 재생") if resume else tr("연결"))
         self.acts.open_file.setEnabled(ok and not busy)
         self.acts.disconnect.setEnabled(self.cm.device is not None)
@@ -720,6 +721,8 @@ class MainWindow(QMainWindow):
 
     # ================= 기기 =================
     def _on_devices(self, devs: list[DeviceInfo]) -> None:
+        if self._resume_uuid is not None and any(d.uuid == self._resume_uuid for d in devs):
+            self._resume_seen = True             # 포기 뒤 온 목록에 그 기기 → [이어서 재생] (D139)
         if self._scanning:                   # 새로 나타난 기기마다 알림 (D120)
             for d in devs:
                 if d.uuid not in self._scan_seen:
@@ -879,7 +882,8 @@ class MainWindow(QMainWindow):
         self._msg(msg, error=True)
 
     def _on_lost(self, dev: DeviceInfo) -> None:
-        self._last_pos = self.cm.position() or self._last_pos
+        lp = self.cm.lost_point                  # 끊긴 순간 위치 (지난 시간 반영) → ▶ 위치 (D138)
+        self._last_pos = lp[0] if lp else (self.cm.position() or self._last_pos)
         self.ctrl.mark_lost()            # 송출 유지 (shutdown하면 TV가 404를 받음)
         self._state = "IDLE"
         self._reconnect_uuid = dev.uuid
@@ -895,9 +899,12 @@ class MainWindow(QMainWindow):
         # CastManager가 끊긴 뒤 120초까지 다시 연결하다 포기함 → 추가 대기 없이 정리 (D137).
         # 끊긴 위치는 프로그램을 끌 때까지 기억, 같은 기기가 보이면 [이어서 재생] (D139, D140)
         self._resume_uuid, self._reconnect_uuid = self._reconnect_uuid, None
+        self._resume_seen = False
         self.ctrl.shutdown()
         self._set_conn(ST_NONE)
-        self._msg(tr("기기에 다시 연결하지 못했습니다. 다시 보이면 [이어서 재생]을 누르세요."), error=True)
+        self._msg(tr("기기에 다시 연결하지 못했습니다. 다시 보이면 [이어서 재생]을 누르세요.")
+                  if self.ctrl.lost_point is not None
+                  else tr("기기에 다시 연결하지 못했습니다. [연결]을 눌러 주세요."), error=True)
 
     # ================= 파일 =================
     def _open_dialog(self) -> None:

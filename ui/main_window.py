@@ -240,8 +240,14 @@ class MainWindow(QMainWindow):
         self._build_ui()
         self.state_label = QLabel()          # 상태줄 오른쪽 지금 상태 (D114)
         self.statusBar().addPermanentWidget(self.state_label)
-        self.log_label = QLabel()            # 로그 기록 중 표시 (D122)
-        self.statusBar().addPermanentWidget(self.log_label)
+        self.log_sep = QFrame()              # 상태 글자와 로그 배지 사이 (D136)
+        self.log_sep.setFrameShape(QFrame.Shape.VLine)
+        self.statusBar().addPermanentWidget(self.log_sep)
+        self.log_badge = QPushButton()       # 로그 기록 중 배지, 누르면 로그 폴더 (D122, D136)
+        self.log_badge.setObjectName("logBadge")
+        self.log_badge.clicked.connect(self._open_logs)
+        self.statusBar().addPermanentWidget(self.log_badge)
+        self._log_on = False
         self._retranslate()
         self.acts = build_menus(self, cfg.auto_connect, cfg.log_file or verbose, cfg.theme, cfg.language)
         self.acts.log_file.setEnabled(not verbose)   # -v는 옵션과 무관하게 기록 → 기록 중으로 보이고 못 바꿈 (D133)
@@ -820,8 +826,17 @@ class MainWindow(QMainWindow):
         self._msg(tr(key))                   # 다시 불러오기 이유 (D121)
 
     def _show_log(self, on: bool) -> None:
-        """상태줄 맨 오른쪽 로그 표시 (D122)."""
-        self.log_label.setText((tr("로그(자세히)") if self._verbose else tr("로그")) if on else "")
+        """상태줄 맨 오른쪽 로그 배지와 풍선 도움말 (D122, D136)."""
+        self._log_on = on
+        self.log_sep.setVisible(on)
+        self.log_badge.setVisible(on)
+        self.log_badge.setText((tr("디버그 로그 기록 중") if self._verbose else tr("로그 기록 중")) if on else "")
+        self.log_badge.setToolTip("\n".join((
+            tr("디버그 로그를 기록하고 있습니다 (-v로 실행).") if self._verbose
+            else tr("로그를 기록하고 있습니다."),
+            os.path.join("logs", "castplayer.log"),
+            tr("프로그램을 다시 켜면 이 로그는 지워집니다."),
+            tr("누르면 로그 폴더를 엽니다."))))
 
     def _add_ip(self) -> None:
         ip = ask_ip(self)
@@ -1139,6 +1154,7 @@ class MainWindow(QMainWindow):
         self._set_conn(self._conn, self._conn_extra[0], **self._conn_extra[1])   # _update_ui 포함
         self._fill_tracks()
         self._show_plan()
+        self._show_log(self._log_on)
 
     def _toggle_log(self, on: bool) -> None:
         err = self._set_log(on)

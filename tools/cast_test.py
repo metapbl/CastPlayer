@@ -2428,23 +2428,31 @@ def _status_more_cases(check: Callable[[str, bool, str], None]) -> None:
     check("F9-18 자막 싱크를 바꾸면 다시 불러오기 직전에 이유 알림 (D121)",
           reasons == ["자막 싱크를 반영하려고 다시 불러옵니다."], f"{reasons}")
 
+    def badge(win: Any) -> str:
+        return "(숨김)" if win.log_badge.isHidden() else win.log_badge.text()
+
     w, *_ = _gui()
-    seen = [w.log_label.text()]
+    seen = [badge(w)]
     w.acts.log_file.setChecked(True)
-    seen.append(w.log_label.text())
+    seen.append(badge(w))
+    tip = w.log_badge.toolTip()
     w.acts.log_file.setChecked(False)
-    seen.append(w.log_label.text())
+    seen.append(badge(w))
     _close(w)
     cm, bridge = _GuiCM(), CastBridge()
     ctrl = PlaybackController(cm, _FakeServer(), None, bridge.callbacks)
     cfg = AppConfig(auto_connect=False)
     cfg.save = lambda: None
     w = mw_mod.MainWindow(cfg, cm, ctrl, bridge, set_log=lambda _on: None, log_error=None, verbose=True)
-    seen.append(w.log_label.text())
+    seen.append(badge(w))
+    vtip = w.log_badge.toolTip()
     menu = (w.acts.log_file.isChecked(), w.acts.log_file.isEnabled(), cfg.log_file)
     _close(w)
-    check("F9-19 로그 표시: 꺼짐 → 켜면 \"로그\" → 끄면 없음, -v면 \"로그(자세히)\" (D122)",
-          seen == ["", "로그", "", "로그(자세히)"], f"{seen}")
+    check("F9-19 로그 배지: 꺼짐 숨김 → 켜면 \"로그 기록 중\" → 끄면 숨김, -v면 \"디버그 로그 기록 중\" (D122, D136)",
+          seen == ["(숨김)", "로그 기록 중", "(숨김)", "디버그 로그 기록 중"], f"{seen}")
+    check("F9-19c 로그 배지 풍선 도움말: 첫 줄은 모드, 파일 위치, 다시 켜면 지워짐 안내 (D136)",
+          tip.startswith("로그를 기록하고 있습니다.") and vtip.startswith("디버그 로그를")
+          and "castplayer.log" in tip and "다시 켜면 이 로그는 지워집니다" in tip, tip.replace("\n", " / "))
     check("F9-19b -v면 \"로그 기록\" 메뉴가 체크된 채 비활성, 저장 설정은 그대로 (D133)",
           menu == (True, False, False), f"{menu}")
 

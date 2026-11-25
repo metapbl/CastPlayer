@@ -169,6 +169,10 @@ QPushButton[role="danger"]:focus { border: 2px solid @on_accent; padding: 5px 13
 QPushButton:disabled, QPushButton[role="primary"]:disabled, QPushButton[role="danger"]:disabled {
     background: @raised; color: @faint; border: 1px solid @line;
 }
+/* 상태줄 로그 배지 (D136): 작은 테두리 배지, 누르면 로그 폴더 */
+QPushButton#logBadge { background: transparent; color: @text2; border: 1px solid @line2; border-radius: 4px; padding: 0 8px; }
+QPushButton#logBadge:hover { background: @raised; }
+QPushButton#logBadge:focus { border: 1px solid @accent; padding: 0 8px; }
 
 QLineEdit, QPlainTextEdit, QTextEdit, QAbstractSpinBox, QComboBox {
     background: @base; color: @text; border: 1px solid @line2; border-radius: 4px; padding: 4px 8px;

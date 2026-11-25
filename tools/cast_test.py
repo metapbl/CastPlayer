@@ -2399,9 +2399,12 @@ def _status_more_cases(check: Callable[[str, bool, str], None]) -> None:
     cfg.save = lambda: None
     w = mw_mod.MainWindow(cfg, cm, ctrl, bridge, set_log=lambda _on: None, log_error=None, verbose=True)
     seen.append(w.log_label.text())
+    menu = (w.acts.log_file.isChecked(), w.acts.log_file.isEnabled(), cfg.log_file)
     _close(w)
     check("F9-19 로그 표시: 꺼짐 → 켜면 \"로그\" → 끄면 없음, -v면 \"로그(자세히)\" (D122)",
           seen == ["", "로그", "", "로그(자세히)"], f"{seen}")
+    check("F9-19b -v면 \"로그 기록\" 메뉴가 체크된 채 비활성, 저장 설정은 그대로 (D133)",
+          menu == (True, False, False), f"{menu}")
 
 
 def _track_text_cases(check: Callable[[str, bool, str], None]) -> None:

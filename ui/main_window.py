@@ -243,7 +243,8 @@ class MainWindow(QMainWindow):
         self.log_label = QLabel()            # 로그 기록 중 표시 (D122)
         self.statusBar().addPermanentWidget(self.log_label)
         self._retranslate()
-        self.acts = build_menus(self, cfg.auto_connect, cfg.log_file, cfg.theme, cfg.language)
+        self.acts = build_menus(self, cfg.auto_connect, cfg.log_file or verbose, cfg.theme, cfg.language)
+        self.acts.log_file.setEnabled(not verbose)   # -v는 옵션과 무관하게 기록 → 기록 중으로 보이고 못 바꿈 (D133)
         self._wire()
         if cfg.window_geometry:
             self.restoreGeometry(QByteArray.fromBase64(cfg.window_geometry.encode()))

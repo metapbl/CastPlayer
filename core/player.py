@@ -504,6 +504,11 @@ class PlaybackController:
                 _LOGGER.info("연결 끊김: %.1f초%s, 송출 유지", self._lost[0],
                              " (일시정지 중)" if self._lost[1] else "")
 
+    @property
+    def lost_point(self) -> tuple[float, bool] | None:
+        """기억한 끊긴 위치 (위치, 일시정지). 포기 뒤에도 프로그램을 끌 때까지 남는다 (D140)."""
+        return self._lost
+
     def forget_lost(self) -> None:
         """끊김 기억과 복구 대기 표시를 지움 (새 파일, 정지, 사용자 연결 해제, 새 송출)."""
         with self._lock:

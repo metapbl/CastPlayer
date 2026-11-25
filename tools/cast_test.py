@@ -1978,22 +1978,68 @@ def _lost_cases(check: Callable[[str, bool, str], None]) -> None:
           f"자동 요청 {held}건, 송출 {'유지' if kept else '정리'}, {text!r}, ▶ 뒤 {_desc(cm)}")
     _close(w)
 
-    w, cm, ctrl, bridge = _gui(loaded=True)
-    route = ctrl._route   # pylint: disable=protected-access
-    dev = cm.device
-    bridge.connection_lost.emit(dev)
-    cm.device = None
-    bridge.disconnected.emit()                 # 120초 기한이 지나 포기 (D137: 추가 대기 없음)
-    QApplication.processEvents()
-    text = w.statusBar().currentMessage()
-    bridge.devices_changed.emit([dev])         # 포기 뒤 다시 보여도 자동 연결 안 함 (D139)
+    def give_up(paused: bool = False) -> tuple[Any, _GuiCM, PlaybackController, CastBridge, DeviceInfo, str]:
+        w, cm, ctrl, bridge = _gui(loaded=True)
+        dev = cm.device
+        assert dev is not None                 # loaded면 연결된 상태
+        bridge.media_status.emit(PlaybackState("PAUSED" if paused else "PLAYING", 1500.0, 6000.0, None))
+        cm.drop(1500.0, paused)
+        bridge.connection_lost.emit(dev)
+        cm.device = None
+        bridge.disconnected.emit()             # 120초 기한이 지나 포기 (D137: 추가 대기 없음)
+        QApplication.processEvents()
+        return w, cm, ctrl, bridge, dev, w.statusBar().currentMessage()
+
+    w, cm, ctrl, bridge, dev, text = give_up()
+    route_gone = not ctrl.active
+    before = w.btn_connect.text()
+    bridge.devices_changed.emit([dev])         # 포기 뒤 같은 기기가 다시 보임
     QApplication.processEvents()
     auto = ("connect", (dev.uuid,)) in cm.calls
-    check("F6-4 다시 연결 기한이 지나면 바로 안내 뒤 송출 정리, 그 뒤 기기가 보여도 자동 연결 안 함 (D137, D139)",
-          text == "기기에 다시 연결하지 못했습니다. [연결]을 눌러 주세요." and not ctrl.active
-          and route in ctrl.server.unregistered and GRAY in w.conn_label.text() and not auto,
-          f"{text}, 송출 {'유지' if ctrl.active else '정리'}, 자동 연결 {auto}")
+    check("F6-4 다시 연결 기한이 지나면 바로 안내 뒤 송출 정리, 기기가 보여도 자동 연결 안 함 (D137, D139)",
+          text == "기기에 다시 연결하지 못했습니다. 다시 보이면 [이어서 재생]을 누르세요."
+          and route_gone and GRAY in w.conn_label.text() and not auto and not cm.loads,
+          f"{text}, 송출 {'정리' if route_gone else '유지'}, 자동 연결 {auto}, 요청 {len(cm.loads)}")
+    shown = w.btn_connect.text()
+    w.btn_connect.click()
+    asked = ("connect", (dev.uuid,)) in cm.calls
+    _connect(w, cm, bridge, dev)
+    r = cm.loads[-1] if cm.loads else None
+    check("F6-8 포기 뒤 같은 기기가 보이면 [이어서 재생], 누르면 끊긴 위치·상태로 이어짐 (D139, D140)",
+          before == "연결" and shown == "이어서 재생" and asked and len(cm.loads) == 1
+          and r is not None and _start(r) == 1500.0 and r.autoplay,
+          f"전 {before!r} → 보임 {shown!r}, 연결 요청 {asked}, {_desc(cm)}")
     _close(w)
+
+    w, cm, ctrl, bridge, dev, _t = give_up(paused=True)
+    bridge.devices_changed.emit([dev])
+    QApplication.processEvents()
+    w.btn_connect.click()
+    _connect(w, cm, bridge, dev)
+    r = cm.loads[-1] if cm.loads else None
+    paused_ok = len(cm.loads) == 1 and r is not None and not r.autoplay
+    _close(w)
+    w, cm, ctrl, bridge, dev, _t = give_up()
+    w._user_disconnect()                       # 메뉴 → 연결 해제  # pylint: disable=protected-access
+    bridge.devices_changed.emit([dev])
+    QApplication.processEvents()
+    after_cut = w.btn_connect.text()
+    _close(w)
+    w, cm, ctrl, bridge, dev, _t = give_up()
+    other = _dev("10.0.0.77")
+    bridge.devices_changed.emit([other, dev])
+    QApplication.processEvents()
+    w.dev_combo.setCurrentIndex(w.dev_combo.findData(other.uuid))
+    w.btn_connect.click()                      # 다른 기기에 연결
+    _connect(w, cm, bridge, other)
+    w.dev_combo.setCurrentIndex(w.dev_combo.findData(dev.uuid))
+    w._update_ui()                             # pylint: disable=protected-access
+    after_other = w.btn_connect.text()
+    other_loads = len(cm.loads)
+    _close(w)
+    check("F6-8 일시정지 중이었으면 일시정지로 이어짐, 연결 해제·다른 기기 연결 뒤에는 [연결] (D140, F6-5)",
+          paused_ok and after_cut == "연결" and after_other == "연결" and other_loads == 0,
+          f"일시정지 {paused_ok}, 연결 해제 뒤 {after_cut!r}, 다른 기기 뒤 원래 기기 {after_other!r}, 요청 {other_loads}")
 
 
 def _log_slow_close_cases(check: Callable[[str, bool, str], None]) -> None:

@@ -16,7 +16,7 @@ import threading
 import time
 from typing import Any, Callable
 
-from .cast_manager import CastCallbacks, CastManager, MediaRequest
+from .cast_manager import CastCallbacks, CastManager, MediaRequest, PlaybackState
 from .encoders import EncoderDetector, EncoderProfile
 from .i18n import N_, language, tr
 from .hls import (HLS_MEDIA_INFO, HLS_MIME, HlsSession, Timeline, fixed_timeline,
@@ -126,10 +126,17 @@ class PlaybackController:
         self._lost: tuple[float, bool] | None = None   # 끊긴 순간 (위치, 일시정지)
         self._offline = False          # 끊김 ~ 복구 확인 완료 사이 (다시 불러오기 금지)
         self._reload_pending = False   # 끊긴 동안 다시 불러오기 요청이 있었음
+        self._reload_after_start: str | None = None   # 첫 재생 전 요청된 자막 다시 불러오기 이유 (D134)
         self._lost_gen = 0             # 끊김 기억이 바뀔 때마다 증가 (늦게 온 확인 결과 무시용)
 
         # 완료/앱 종료 시 송출 자원 정리 후 상위 콜백 호출
         user_finished, user_closed = callbacks.on_finished, callbacks.on_app_closed
+        user_status = callbacks.on_media_status
+
+        def media_status(st: PlaybackState) -> None:
+            if user_status:
+                user_status(st)
+            self._start_deferred_reload(st)
 
         def finished() -> None:
             self._release()
@@ -143,6 +150,7 @@ class PlaybackController:
 
         callbacks.on_finished = finished
         callbacks.on_app_closed = app_closed
+        callbacks.on_media_status = media_status
 
     @property
     def active(self) -> bool:
@@ -394,6 +402,10 @@ class PlaybackController:
                 self._reload_pending = True
                 _LOGGER.info("%s: 연결 복구 중 → 복구 뒤 다시 불러옴", why)
                 return
+            if self.cm.loading:      # 첫 재생 전에 또 LOAD하면 TV가 실패 (D134)
+                self._reload_after_start = why
+                _LOGGER.info("%s: 재생 시작 전 → 시작 뒤 다시 불러옴", why)
+                return
             pos, paused = self.cm.position(), self.cm.paused
             _LOGGER.info("%s: %.1f초에서 다시 불러옴%s", why, pos,
                          " (일시정지 유지)" if paused else "")
@@ -401,6 +413,15 @@ class PlaybackController:
         # 잠금 밖에서 알림: 화면 스레드가 이 잠금을 기다리는 중이면 신호가 막힘 (D121)
         if why in _RELOAD_WHY and self._cb.on_reload:
             self._cb.on_reload(_RELOAD_WHY[why])
+
+    def _start_deferred_reload(self, st: PlaybackState) -> None:
+        """새 세션이 재생을 시작하면 미뤄 둔 자막 다시 불러오기 1회 (소켓 스레드, D134)."""
+        with self._lock:
+            why = self._reload_after_start
+            if why is None or self.cm.loading or st.player_state not in ("PLAYING", "PAUSED"):
+                return
+            self._reload_after_start = None
+        self._reload_for_subtitle(why=why)
 
     def set_subtitle_scale(self, scale: float) -> float:
         with self._lock:
@@ -490,6 +511,7 @@ class PlaybackController:
             self._lost = None
             self._offline = False
             self._reload_pending = False
+            self._reload_after_start = None
 
     def recover(self) -> bool:
         """끊긴 뒤 같은 기기에 다시 연결됐을 때 호출. 복구할 것이 있었으면 True.

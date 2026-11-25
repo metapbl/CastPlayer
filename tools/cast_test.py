@@ -529,6 +529,8 @@ class _FakeCM:
     def __init__(self) -> None:
         self.device = SimpleNamespace(host="10.0.0.9", name="시험 TV")
         self.pos, self.is_paused = 0.0, False
+        self.loading = False     # 재생 요청 뒤 첫 재생 전
+
         self.lost_point: tuple[float, bool] | None = None
         self.loads: list[MediaRequest] = []
         self.pending: Callable[[bool], None] | None = None
@@ -1037,6 +1039,36 @@ def _manager_cases(check: Callable[[str, bool, str], None]) -> None:
         ok = during == [] and held == 2225.0 and sent == [2225.0]
         return ok, f"불러오는 중 보냄 {during}, 위치 {held}, 재생 뒤 보냄 {sent}"
 
+    def loading_until_start():
+        """재생 요청부터 새 세션이 PLAYING이 될 때까지 loading (D134). LOAD가 실패하면 바로 풀림."""
+        req_r = MediaRequest(url="http://t/r3", mime="video/mp4", title="t", start_time=50.0)
+        req_f = MediaRequest(url="http://t/r4", mime="video/mp4", title="t")
+        seen: list[bool] = []
+
+        def push(url: str, state: str, sid: int) -> None:
+            st = status(url, state, 0.0)
+            st.media_session_id = sid
+            mc.status = st
+            cm.new_media_status(st)
+
+        mc = SimpleNamespace(status=status(req_a.url, "PLAYING", 50.0),
+                             play_media=lambda *_a, **_kw: push(req_r.url, "BUFFERING", 2))
+        cm._cast = SimpleNamespace(app_id=cm_mod.APP_MEDIA_RECEIVER, media_controller=mc)
+        try:
+            cm._loading = req_r                  # play_media가 큐에 넣을 때 하는 일
+            seen.append(cm.loading)
+            cm._do_play(req_r)
+            seen.append(cm.loading)              # 세션은 생겼지만 아직 BUFFERING
+            push(req_r.url, "PLAYING", 2)
+            seen.append(cm.loading)
+            mc.play_media = lambda *_a, **_kw: push(req_f.url, "IDLE", 2)   # 새 세션 없음 → 실패
+            cm._loading = req_f
+            cm._do_play(req_f)
+            seen.append(cm.loading)
+        finally:
+            cm._cast, cm._loading = cast, None
+        return seen == [True, True, False, False], f"요청 뒤·BUFFERING·PLAYING·실패 {seen}"
+
     def launch_waits():
         """다른 Android 앱이 떠 있으면 수신 앱 실행이 약 18초 걸린다 (O105, 2026-10-23 droptest).
         기본 10초로 기다리면 LOAD를 보내지 못하므로 그보다 길게 기다린 뒤 LOAD."""
@@ -1121,6 +1153,7 @@ def _manager_cases(check: Callable[[str, bool, str], None]) -> None:
         case("세션 확인: 수신기 상태 받기 전에는 보내지 않음", check_waits_rx)
         case("다시 불러오는 동안 위치 0 → 시작 위치 유지", reload_holds_pos)
         case("다시 불러오는 중 탐색 → 재생 시작 뒤 마지막 값 한 번", reload_defers_seek)
+        case("재생 요청~첫 PLAYING 동안만 불러오는 중, 실패하면 풀림 (D134)", loading_until_start)
         case("다른 앱이 떠 있음 → 수신 앱 실행을 18초 넘게 기다린 뒤 LOAD", launch_waits)
         case("오류 코드 없는 재생 실패(IDLE/ERROR) → 현재 주소만 한 번 알림", error_idle_alerts)
     finally:
@@ -2625,12 +2658,13 @@ def _bg_subs_cases(check: Callable[[str, bool, str], None]) -> None:
         player_mod.extract_embedded, player_mod.cached_embedded = slow, lambda _i, _s: None
         player_mod.SUB_WAIT = 0.3
         try:
-            def run(lang: str, release: bool, wait_first: bool = False):
+            def run(lang: str, release: bool, wait_first: bool = False, loading: bool = False):
                 gate.clear()
                 seen.clear()
                 if wait_first:
                     gate.set()
                 cm = _FakeCM()
+                cm.loading = loading
                 why.clear()
                 ctrl = PlaybackController(cm, _FakeServer(), None, CastCallbacks(on_reload=why.append))
                 ctrl.load(PlaylistItem(files[lang]))
@@ -2655,6 +2689,16 @@ def _bg_subs_cases(check: Callable[[str, bool, str], None]) -> None:
                   and _start(last) == 12.0, _desc(cm))
             check("F9-18 뒤에서 추출한 자막을 붙이려 다시 불러오기 직전에 이유 알림 (D121)",
                   why == ["내장 자막을 붙이려고 다시 불러옵니다."], f"{why}")
+            cm, ctrl, _ = run("kor", release=True, loading=True)
+            n_loading = len(cm.loads)
+            cm.loading = False
+            on_status = ctrl._cb.on_media_status  # pylint: disable=protected-access
+            assert on_status is not None         # PlaybackController가 감쌈
+            on_status(PlaybackState("PLAYING", 12.0, None, None))
+            check("F2-18 첫 재생 시작 전에 추출이 끝나면 다시 불러오기는 첫 재생(PLAYING) 뒤로 (D134, 겹친 LOAD는 TV가 실패)",
+                  n_loading == 1 and len(cm.loads) == 2 and tracks(cm.loads[-1]) == 1
+                  and why == ["내장 자막을 붙이려고 다시 불러옵니다."],
+                  f"시작 전 요청 {n_loading}개, 시작 뒤 {_desc(cm)}, 알림 {why}")
             cm, ctrl, _ = run("eng", release=True)
             ok = ctrl.subs is not None and [t.supported for t in ctrl.subs.tracks] == [True]
             check("F2-12 자동 선택되지 않는 내장 영어(화면 한국어) → 목록만 채우고 다시 불러오지 않음",

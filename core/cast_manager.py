@@ -206,6 +206,8 @@ class CastManager(MediaStatusListener, CastStatusListener):
         #   보내면 TV가 5초 넘게 응답하지 않아 거짓 "이동 실패"). 워커·소켓 스레드가 함께 씀
         self._load_seek: float | None = None
         self._load_lock = threading.Lock()
+        # 재생 요청을 큐에 넣은 때부터 새 세션이 재생을 시작(또는 실패)할 때까지의 요청 (D134)
+        self._loading: MediaRequest | None = None
         # (재생 상태, 바뀐 시각): 상태가 바뀔 때마다 INFO 한 줄 (버퍼링 횟수 판정용)
         self._play_state: tuple[str, float] = ("없음", time.monotonic())   # 로그 전용
         self._lost_at = 0.0                   # 마지막 LOST 시각 (다시 연결 기한 계산)
@@ -288,7 +290,13 @@ class CastManager(MediaStatusListener, CastStatusListener):
         self._submit(lambda: self._do_disconnect(quit_app=True))
 
     def play_media(self, req: MediaRequest) -> None:
+        self._loading = req
         self._submit(lambda: self._do_play(req))
+
+    @property
+    def loading(self) -> bool:
+        """재생 요청 뒤 새 세션이 아직 재생을 시작하지 않음. 이때 또 LOAD하면 TV가 실패 (D134)."""
+        return self._loading is not None
 
     def pause(self) -> None:
         self._submit(lambda: self._media_cmd("pause"))
@@ -669,6 +677,8 @@ class CastManager(MediaStatusListener, CastStatusListener):
         직후의 정지·일시정지·탐색이 이전 세션 번호로 나가 거절됐다 (INVALID_MEDIA_SESSION_ID)."""
         cast = self._require()
         if not cast:
+            if self._loading is req:
+                self._loading = None
             return
         try:
             if cast.app_id != APP_MEDIA_RECEIVER:
@@ -719,6 +729,8 @@ class CastManager(MediaStatusListener, CastStatusListener):
                 lf = self._load_from
                 if lf is not None and cast.media_controller.status.media_session_id in (None, lf[1]):
                     self._load_from = self._load_seek = None
+                if self._loading is req and (self._load_from is None or self._load_from[0] is not req):
+                    self._loading = None       # 실패·시간 초과·이미 재생 시작
 
     def _wait_loaded(self, cast: pychromecast.Chromecast, old_sid: int | None,
                      loaded: threading.Event, box: dict[str, Any]) -> None:
@@ -929,6 +941,8 @@ class CastManager(MediaStatusListener, CastStatusListener):
                 and (status.player_state in _SUB_READY_STATES or status.idle_reason)):
             with self._load_lock:
                 seek_to, self._load_from, self._load_seek = self._load_seek, None, None
+                if self._loading is lf[0]:
+                    self._loading = None
             if seek_to is not None and status.player_state in _SUB_READY_STATES:
                 self._submit(lambda: self._media_cmd("seek", seek_to))
         prev, since = self._play_state

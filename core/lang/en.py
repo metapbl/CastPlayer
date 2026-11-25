@@ -254,4 +254,5 @@ STRINGS: dict[str, str] = {
     '누르면 로그 폴더를 엽니다.': 'Click to open the log folder.',
     '내장 자막을 붙이려고 다시 불러옵니다.': 'Reloading to add embedded subtitles.',
     '자막 싱크를 반영하려고 다시 불러옵니다.': 'Reloading to apply subtitle sync.',
+    'TV에서 다른 앱을 쓰고 있습니다. ▶를 누르면 이어서 재생합니다.': 'Another app is in use on the TV. Press ▶ to continue playback.',
 }

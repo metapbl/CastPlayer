@@ -495,6 +495,7 @@ class MainWindow(QMainWindow):
         b.volume.connect(self._on_volume)
         b.subtitles.connect(self._on_subtitles)
         b.reload.connect(self._on_reload)    # 메서드로 연결 → 작업 스레드에서 와도 화면 스레드에서 실행
+        b.other_app.connect(self._on_other_app)
         b.finished.connect(lambda: self._on_playback_end(N_("재생 완료")))
         b.app_closed.connect(lambda: self._on_playback_end(N_("TV에서 플레이어가 종료됨")))
         b.load_failed.connect(lambda c, n: self._msg(tr("불러오기 실패: {name} ({code})",
@@ -816,6 +817,11 @@ class MainWindow(QMainWindow):
 
     def _on_reload(self, key: str) -> None:
         self._msg(tr(key))                   # 다시 불러오기 이유 (D121)
+
+    def _on_other_app(self) -> None:
+        """다시 연결됐지만 TV에 다른 앱 → 이어 재생하지 않음, ▶는 _last_pos부터 (D138, D140)."""
+        self._msg(tr("TV에서 다른 앱을 쓰고 있습니다. ▶를 누르면 이어서 재생합니다."))
+        self._update_ui()
 
     def _show_log(self, on: bool) -> None:
         """상태줄 맨 오른쪽 로그 배지와 풍선 도움말 (D122, D136)."""

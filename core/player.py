@@ -534,20 +534,27 @@ class PlaybackController:
             route, gen = self._route, self._lost_gen
 
         def after(alive: bool) -> None:                      # cast 워커 스레드
+            other = False
             with self._lock:
                 if gen != self._lost_gen or self._route != route:
                     return       # 그 사이 다시 끊김·정지·파일 교체·다시 불러오기
                 pending = self._reload_pending
                 self._offline = self._reload_pending = False
-                if alive and not pending:
+                if not alive and self.cm.other_app:     # 그 앱을 밀어내지 않음, ▶는 창이 (D138)
+                    _LOGGER.info("다시 연결: TV에 다른 앱 → 이어 재생하지 않음 (끊긴 위치 %.1f초)", pos)
+                    self._release()
+                    other = True
+                elif alive and not pending:
                     return
-                if alive:
+                elif alive:
                     p, pa = self.cm.position(), self.cm.paused
                     _LOGGER.info("복구 뒤 미뤄 둔 다시 불러오기: %.1f초%s", p,
                                  " (일시정지 유지)" if pa else "")
+                    self.play(p, autoplay=not pa)
                 else:
-                    p, pa = pos, paused
-                self.play(p, autoplay=not pa)
+                    self.play(pos, autoplay=not paused)
+            if other and self._cb.on_other_app:              # 잠금 밖에서 알림 (D121과 같은 이유)
+                self._cb.on_other_app()
 
         self.cm.check_session(after)
         return True

@@ -406,4 +406,5 @@ STRINGS: dict[str, str] = {
     '누르면 로그 폴더를 엽니다.': 'Pulse para abrir la carpeta de registros.',
     '내장 자막을 붙이려고 다시 불러옵니다.': 'Recargando para añadir los subtítulos incrustados.',
     '자막 싱크를 반영하려고 다시 불러옵니다.': 'Recargando para aplicar la sincronía de subtítulos.',
+    'TV에서 다른 앱을 쓰고 있습니다. ▶를 누르면 이어서 재생합니다.': 'Otra aplicación está en uso en el televisor. Pulse ▶ para continuar la reproducción.',
 }

@@ -530,6 +530,7 @@ class _FakeCM:
         self.device = SimpleNamespace(host="10.0.0.9", name="시험 TV")
         self.pos, self.is_paused = 0.0, False
         self.loading = False     # 재생 요청 뒤 첫 재생 전
+        self.other_app = False   # 다시 연결 때 TV에 다른 앱 (D138)
 
         self.lost_point: tuple[float, bool] | None = None
         self.loads: list[MediaRequest] = []
@@ -976,8 +977,17 @@ def _manager_cases(check: Callable[[str, bool, str], None]) -> None:
         return ok, f"상태 받기 전 전송 {early}회, 뒤 {rx.sent}회, 결과 {res}"
 
     def check_other_app():
-        """특성 고정 (계획 작업 1, D138 전): 다시 연결 때 TV에 다른 앱(유튜브)이 떠 있으면
-        '세션 없음'으로 판정 → 컨트롤러가 다시 불러오고 _do_play가 수신 앱을 띄워 그 앱을 밀어냄."""
+        """다시 연결 때 TV에 다른 앱(유튜브)이 떠 있으면 세션 없음 + other_app (D138).
+        대기 화면(isIdleScreen)은 다른 앱으로 치지 않는다."""
+        idle = (True, {"status": {"applications": [{"appId": "E8C28D3C", "isIdleScreen": True}]}})
+        fc = fake_cast(_FakeCtl(reply=idle), _FakeCtl(reply=media_reply))
+        cm._cast, cm._req = fc, None
+        cm._lost = (req_a, None)
+        cm._rx_ready.set()
+        got0 = threading.Event()
+        cm.check_session(lambda _alive: got0.set())
+        got0.wait(2.0)
+        idle_other = cm.other_app
         youtube = (True, {"status": {"applications": [{"appId": "233637DE"}]}})
         fc = fake_cast(_FakeCtl(reply=youtube), _FakeCtl(reply=media_reply))
         cm._cast, cm._req = fc, None
@@ -987,7 +997,8 @@ def _manager_cases(check: Callable[[str, bool, str], None]) -> None:
         got = threading.Event()
         cm.check_session(lambda alive: (res.append(alive), got.set()))
         got.wait(2.0)
-        return res == [False], f"결과 {res} (False = 다시 불러옴 → 다른 앱을 밀어냄)"
+        ok = res == [False] and cm.other_app and not idle_other
+        return ok, f"결과 {res}, 다른 앱 {cm.other_app}, 대기 화면은 다른 앱 {idle_other}"
 
     def reload_holds_pos():
         """다시 불러오는 동안 TV가 보내는 위치 0을 내보내지 않음 (2026-11-02 실기기 로그 순서)."""
@@ -1166,7 +1177,7 @@ def _manager_cases(check: Callable[[str, bool, str], None]) -> None:
         case("끊긴 위치: 연달아 두 번 끊김 → 처음 위치 유지", point_double_lost)
         case("세션 확인: 확인 중 다시 끊김 → 판정 보류·기억 유지", check_held)
         case("세션 확인: 수신기 상태 받기 전에는 보내지 않음", check_waits_rx)
-        case("세션 확인(특성): TV에 다른 앱 → 세션 없음 판정 (D138 전 동작)", check_other_app)
+        case("F6-7 세션 확인: TV에 다른 앱 → 세션 없음·다른 앱 표시, 대기 화면은 아님 (D138)", check_other_app)
         case("다시 불러오는 동안 위치 0 → 시작 위치 유지", reload_holds_pos)
         case("다시 불러오는 중 탐색 → 재생 시작 뒤 마지막 값 한 번", reload_defers_seek)
         case("재생 요청~첫 PLAYING 동안만 불러오는 중, 실패하면 풀림 (D134)", loading_until_start)
@@ -1946,6 +1957,25 @@ def _lost_cases(check: Callable[[str, bool, str], None]) -> None:
     check("F6-2 일시정지 중 끊겼다 다시 연결 → 송출 유지, 일시정지로 다시 불러옴",
           kept and len(cm.loads) == 1 and r is not None and _start(r) == 500.0 and not r.autoplay,
           f"송출 유지 {kept}, {_desc(cm)}")
+    _close(w)
+
+    w, cm, ctrl, bridge = _gui(loaded=True)
+    dev = cm.device
+    bridge.media_status.emit(PlaybackState("PLAYING", 800.0, 6000.0, None))
+    cm.drop(800.0, False)
+    bridge.connection_lost.emit(dev)
+    QApplication.processEvents()
+    cm.other_app = True                        # 끊긴 동안 TV에서 유튜브를 켬
+    _connect(w, cm, bridge, dev)
+    cm.answer(False)
+    QApplication.processEvents()
+    held, text, kept = len(cm.loads), w.statusBar().currentMessage(), ctrl.active
+    w._toggle_play()                           # ▶  # pylint: disable=protected-access
+    r = cm.loads[-1] if cm.loads else None
+    check("F6-7 다시 연결 때 TV에 다른 앱 → 이어 재생하지 않고 안내, ▶는 끊긴 위치부터 (D138, D140)",
+          held == 0 and not kept and text == "TV에서 다른 앱을 쓰고 있습니다. ▶를 누르면 이어서 재생합니다."
+          and len(cm.loads) == 1 and r is not None and _start(r) == 800.0 and r.autoplay,
+          f"자동 요청 {held}건, 송출 {'유지' if kept else '정리'}, {text!r}, ▶ 뒤 {_desc(cm)}")
     _close(w)
 
     w, cm, ctrl, bridge = _gui(loaded=True)

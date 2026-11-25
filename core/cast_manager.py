@@ -149,6 +149,8 @@ class CastCallbacks:
     on_subtitles: Callable[[str, int], None] | None = None
     # 재생이 잠깐 끊기는 다시 불러오기 직전, 이유(번역 키) (D121)
     on_reload: Callable[[str], None] | None = None
+    # 다시 연결됐는데 TV에 다른 앱이 떠 있어 이어 재생하지 않음 (D138)
+    on_other_app: Callable[[], None] | None = None
 
 
 class _ConnListener(ConnectionStatusListener):
@@ -208,6 +210,8 @@ class CastManager(MediaStatusListener, CastStatusListener):
         self._load_lock = threading.Lock()
         # 재생 요청을 큐에 넣은 때부터 새 세션이 재생을 시작(또는 실패)할 때까지의 요청 (D134)
         self._loading: MediaRequest | None = None
+        # 마지막 세션 확인에서 TV에 기본 수신 앱이 아닌 앱이 떠 있었음 (D138)
+        self.other_app = False
         # (재생 상태, 바뀐 시각): 상태가 바뀔 때마다 INFO 한 줄 (버퍼링 횟수 판정용)
         self._play_state: tuple[str, float] = ("없음", time.monotonic())   # 로그 전용
         self._lost_at = 0.0                   # 마지막 LOST 시각 (다시 연결 기한 계산)
@@ -339,6 +343,7 @@ class CastManager(MediaStatusListener, CastStatusListener):
             lost = self._lost              # 판정이 끝날 때까지 지우지 않음
             cast = self._cast
             alive, why = False, ""
+            self.other_app = False
             if cast is None:
                 why = "연결 없음"   # 로그 전용
             elif lost is None:
@@ -507,8 +512,10 @@ class CastManager(MediaStatusListener, CastStatusListener):
         if r is None:
             return False, why
         apps = (r.get("status") or {}).get("applications") or []
+        self.other_app = any(a.get("appId") != APP_MEDIA_RECEIVER and not a.get("isIdleScreen")
+                             for a in apps)
         if not any(a.get("appId") == APP_MEDIA_RECEIVER for a in apps):
-            return False, "수신 앱 없음"   # 로그 전용
+            return False, "다른 앱" if self.other_app else "수신 앱 없음"   # 로그 전용
         r, why = self._ask(cast, cast.media_controller, deadline)
         if r is None:
             return False, why

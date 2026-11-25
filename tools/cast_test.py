@@ -975,6 +975,20 @@ def _manager_cases(check: Callable[[str, bool, str], None]) -> None:
         ok = early == 0 and rx.sent == 1 and res == [True]
         return ok, f"상태 받기 전 전송 {early}회, 뒤 {rx.sent}회, 결과 {res}"
 
+    def check_other_app():
+        """특성 고정 (계획 작업 1, D138 전): 다시 연결 때 TV에 다른 앱(유튜브)이 떠 있으면
+        '세션 없음'으로 판정 → 컨트롤러가 다시 불러오고 _do_play가 수신 앱을 띄워 그 앱을 밀어냄."""
+        youtube = (True, {"status": {"applications": [{"appId": "233637DE"}]}})
+        fc = fake_cast(_FakeCtl(reply=youtube), _FakeCtl(reply=media_reply))
+        cm._cast, cm._req = fc, None
+        cm._lost = (req_a, None)
+        cm._rx_ready.set()
+        res: list[bool] = []
+        got = threading.Event()
+        cm.check_session(lambda alive: (res.append(alive), got.set()))
+        got.wait(2.0)
+        return res == [False], f"결과 {res} (False = 다시 불러옴 → 다른 앱을 밀어냄)"
+
     def reload_holds_pos():
         """다시 불러오는 동안 TV가 보내는 위치 0을 내보내지 않음 (2026-11-02 실기기 로그 순서)."""
         req_r = MediaRequest(url="http://t/r", mime="video/mp4", title="t",
@@ -1061,7 +1075,8 @@ def _manager_cases(check: Callable[[str, bool, str], None]) -> None:
             seen.append(cm.loading)              # 세션은 생겼지만 아직 BUFFERING
             push(req_r.url, "PLAYING", 2)
             seen.append(cm.loading)
-            mc.play_media = lambda *_a, **_kw: push(req_f.url, "IDLE", 2)   # 새 세션 없음 → 실패
+            mc.play_media = lambda *_a, **kw: kw["callback_function"](     # TV가 LOAD를 거절
+                False, {"type": "LOAD_FAILED"})
             cm._loading = req_f
             cm._do_play(req_f)
             seen.append(cm.loading)
@@ -1151,6 +1166,7 @@ def _manager_cases(check: Callable[[str, bool, str], None]) -> None:
         case("끊긴 위치: 연달아 두 번 끊김 → 처음 위치 유지", point_double_lost)
         case("세션 확인: 확인 중 다시 끊김 → 판정 보류·기억 유지", check_held)
         case("세션 확인: 수신기 상태 받기 전에는 보내지 않음", check_waits_rx)
+        case("세션 확인(특성): TV에 다른 앱 → 세션 없음 판정 (D138 전 동작)", check_other_app)
         case("다시 불러오는 동안 위치 0 → 시작 위치 유지", reload_holds_pos)
         case("다시 불러오는 중 탐색 → 재생 시작 뒤 마지막 값 한 번", reload_defers_seek)
         case("재생 요청~첫 PLAYING 동안만 불러오는 중, 실패하면 풀림 (D134)", loading_until_start)

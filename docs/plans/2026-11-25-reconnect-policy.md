@@ -12,8 +12,9 @@ Status: active | 시작: 2026-11-25 | 근거: PRD F6, F1 (D137~D140)
 시험 이음매: `tools/cast_test.py`의 가짜 끊김(`_FakeCM`·`_GuiCM`·`CastManager._on_conn_status`, 시간은 시험용으로 줄임)과 화면 없는 `MainWindow`.
 
 ## 작업
-- [ ] 1. 다른 앱일 때 지금 동작을 고정하는 특성 시험 (지금은 수신 앱을 다시 띄워 밀어내는지 확인, 결과대로 고정) — `tools/cast_test.py`
+- [x] 1. 다른 앱일 때 지금 동작을 고정하는 특성 시험 (지금은 수신 앱을 다시 띄워 밀어내는지 확인, 결과대로 고정) — `tools/cast_test.py`
   - 확인: `.venv\Scripts\python -m tools.cast_test --selftest` → 새 시험이 지금 동작을 기록하며 통과
+  - 결과: 2026-11-25 통과 — 유튜브(233637DE)가 떠 있으면 `_judge`가 "수신 앱 없음"으로 세션 없음 판정 → 다시 불러오기(수신 앱 실행으로 밀어냄). 자가검사 148/148, 15.9초 (D134 시험이 LOAD 응답 15초를 기다리던 것도 고침)
 - [ ] 2. 120초 내내 자동 재연결 (90초/30초 구분 없앰, 검색으로 IP 바뀐 경우도) — `core/cast_manager.py > RECONNECT_FOR`, `_retry_connect` / `ui/main_window.py > _on_disconnected`, `_reconnect_timeout`
   - 먼저 실패하는 시험: F6-3 "기한의 90%(시험 시간 비율)에 돌아와도 조작 없이 같은 위치·상태로 이어짐", F6-4 "120초 비율이 지나면 바로 안내·정리(추가 30초 대기 없음)", "재시도 중 같은 기기가 새 IP로 보이면 새 IP로 연결"
   - 확인: 자가검사 통과 | 실기기: 랜선을 뽑고 약 100초 뒤 꽂음 → 조작 없이 이어짐 (F6-3)

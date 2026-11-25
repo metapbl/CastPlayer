@@ -88,7 +88,7 @@
 | T9 | 짧은 끊김 뒤 오류 310 → IDLE | 끊길 때 HLS 세션을 정리해 TV가 다음 조각에서 404 | 끊겨도 자원 유지 | D029 |
 | T10 | .ts 키프레임 0개 | ffprobe 줄 끝 `\|` 때문에 K 플래그 파싱 실패 | compact 형식 + 이름 파싱 | keyframes.py |
 | T11 | 연결하면 TV 볼륨이 바뀜 | 연결 직후 `set_volume(cfg.volume)`이 TV 값을 덮어씀 | 그 줄 삭제 (미구현) | D032 |
-| T12 | 남은 일시정지 세션 위 LOAD가 22초 걸리고 PLAYING 뒤 약 8초 정지 | 원인 미확정 (새로 띄운 앱에서는 0.8초) | 끊김 보강 뒤 재발 시 LOAD 전 STOP | OPEN O103 |
+| T12 | 남은 일시정지 세션 위 LOAD가 22초 걸리고 PLAYING 뒤 약 8초 정지 | 남은 세션 탓이 아니었음: 연결이 끊겼다 붙은 뒤 TV가 옛 HTTP 연결을 재사용해 생긴 지연 (T26). 남은 세션 위 LOAD는 0.56초 (2026-11-25) | T26 | D135 |
 | T13 | 30초 끊김 뒤 다시 붙는 데 60초가 넘음 | pychromecast 14.0.10은 재연결 실패마다 다음 시도 간격을 2·4·8·16·32초로 두 배씩 늘림(`socket_client.mdns_backoff`). `tries`를 늘려도 간격은 그대로 늘어남 | 포기 신호(DISCONNECTED) 뒤 우리가 마지막 IP로 3초 간격 재시도 (`cast_manager._retry_connect`) | D056, 2026-10-23 원본 확인 |
 | T14 | 61~90초 사이에 꽂아도 자동으로 다시 연결 안 됨 | 포기 뒤 30초 대기의 자동 연결은 기기 목록이 바뀔 때만 돈다. 목록을 유지(검색 재기동 안 함)하면 기기가 목록에 남아 있어 변화가 없음 | 마지막 IP 재시도 기한을 90초로 늘림 | D059, 2026-10-23 GUI 시험 3차 |
 | T15 | 재생 요청이 "start app CC1AD845 timed out after 10.0 s" | TV에 다른 Android 앱이 떠 있으면 기본 수신 앱 실행이 약 18초 걸림. 앱이 뜬 뒤에도 다시 요청하지 않음 | 수신 앱 실행 대기 30초 (`CastManager.LAUNCH_WAIT`) | D074, 2026-10-23 droptest |
@@ -102,6 +102,7 @@
 | T23 | 자막 싱크를 바꿔도 다시 불러오기가 1~2초 늦거나 안 됨(시험) | 플레이어 잠금(`PlaybackController._lock`)을 잡은 채 작업 스레드에서 Qt 신호를 보냄 → 화면 스레드가 그 잠금을 기다리면 신호 전달이 막힘 | core 콜백은 잠금 밖에서 부른다 (`_notify_subs`·`on_reload`) | D121, 2026-11-21 자가검사 |
 | T24 | 자가검사는 모두 통과인데 출력에 AttributeError 스택이 찍힘 | Qt 신호 처리(슬롯)·뒤 스레드의 예외는 PySide6가 출력만 하고 호출한 쪽으로 올라오지 않아 `check`가 모름. 실제 원인은 F9-14 시험의 가짜 불러오기가 None을 돌려준 것 | 가짜 작업은 실제와 같은 모양을 돌려준다. 자가검사가 `sys.excepthook`·`threading.excepthook`으로 모아 "처리되지 않은 예외 없음"으로 판정 | 2026-11-21 자가검사 |
 | T25 | 첫 재생 직후 "TV가 이 영상을 재생하지 못했습니다" (추출이 3초 직후 끝난 경우) | 첫 LOAD 응답 0.57초 뒤 자막 다시 불러오기 LOAD → TV가 첫 것을 LOAD_CANCELLED, 두 번째를 2초 뒤 LOAD_FAILED(오류 코드 없음, 2026-11-25 `-v` 13:55:59) | 재생 요청~새 세션 PLAYING 사이(`CastManager.loading`)의 자막 다시 불러오기는 PLAYING 뒤로 미룸 | D134 |
+| T26 | 랜선을 다시 꽂은 뒤 재생하면 TV가 PC에 첫 요청을 보내기까지 늘 약 21초 (옛 T12·O103의 22초) | 랜선이 빠지면 Windows가 PC 쪽 TCP 연결을 지움(RST는 경로 없음으로 못 나감). 다시 꽂은 뒤 TV가 쌓아 둔 옛 연결로 요청을 보내면 PC가 응답 없이 버림(DropReason "transport endpoint was not found"). TV는 연결마다 약 10초 재전송하다 포기, 옛 연결 2개 × 10초 뒤 새 연결은 즉시 성공 (2026-11-25 pktmon, 6회 모두 21.2~21.7초) | 모든 응답에 `Connection: close` — TV가 연결을 쌓아 두지 않음 | D135 |
 
 ## R§5 환경·도구
 - 개발 환경: Windows 11, PowerShell 7, Python 3.15.1 `.venv`(설계 기준 3.11+), PyChromecast 14.0.10, zeroconf 0.151.5, protobuf 7.36.2, PySide6 6.12.0, charset-normalizer 3.5.2 (2026-10-23 확인). PyInstaller 미설치

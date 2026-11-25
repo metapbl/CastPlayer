@@ -153,6 +153,12 @@ def _make_handler(server: MediaServer):
         def log_message(self, format, *args):    # 이름은 부모와 같아야 함
             _LOGGER.debug("%s %s", self.address_string(), format % args)
 
+        def end_headers(self) -> None:
+            # 연결 재사용 안 함: 랜선이 빠지면 Windows가 연결을 지우고, 다시 꽂은 뒤 TV가 옛 연결로
+            #   보낸 요청은 응답 없이 버려져 연결마다 10초씩 기다림 (D135, REFERENCE T26)
+            self.send_header("Connection", "close")
+            super().end_headers()
+
         def _cors(self) -> None:
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
@@ -295,9 +301,7 @@ def _make_handler(server: MediaServer):
             self.send_response(200)
             self._cors()
             self.send_header("Content-Type", res.mime)
-            self.send_header("Connection", "close")  # 길이 미정 → 연결 종료로 끝 표시
-            self.end_headers()
-            self.close_connection = True
+            self.end_headers()                       # 길이 미정 → 연결 종료로 끝 표시 (end_headers가 close)
             if head:
                 return
             stream = res.open_stream(query)

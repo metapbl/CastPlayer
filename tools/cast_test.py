@@ -1982,6 +1982,15 @@ def _log_slow_close_cases(check: Callable[[str, bool, str], None]) -> None:
             result.append([x for x in lines if "← 느림" in x])
         check("F7-4 조각 전송이 기준 시간을 넘으면 \"← 느림\" 줄 (조각만, 넘지 않으면 없음)",
               len(result[0]) == 1 and "seg_1.m4s" in result[0][0] and not result[1], f"{result}")
+        conns = []
+        for name in ("master.m3u8", "nothing/404"):
+            try:
+                with urllib.request.urlopen(f"{url}/{name}", timeout=5) as resp:
+                    conns.append(resp.headers.get("Connection"))
+            except urllib.error.HTTPError as err:
+                conns.append(err.headers.get("Connection"))
+        check("O103 모든 응답이 Connection: close → 랜선 재연결 뒤 TV가 끊긴 연결을 다시 쓰지 않음 (D135)",
+              conns == ["close", "close"], f"{conns}")
     finally:
         ms_mod.SLOW_SEND = saved
         server.stop()

@@ -164,7 +164,7 @@ class _ConnListener(ConnectionStatusListener):
 
 class CastManager(MediaStatusListener, CastStatusListener):
     CONNECT_TIMEOUT = 15.0
-    RECONNECT_FOR = 90.0     # 끊긴 순간부터 이 시간(초)까지 마지막 IP로 다시 연결 시도 (D056, D059)
+    RECONNECT_FOR = 120.0    # 끊긴 순간부터 이 시간(초)까지 다시 연결 시도, 지나면 포기 (D056, D137)
     RECONNECT_EVERY = 3.0    # 그 시도 간격(초). pychromecast는 간격이 두 배씩 늘어 직접 반복
     RETRY_WAIT = 5.0         # 시도 한 번의 연결 대기(초)
     FIND_WAIT = 10.0         # [연결] 때 목록에 기기가 없으면 나타나길 기다리는 시간(초) (D033 ③)
@@ -619,6 +619,10 @@ class CastManager(MediaStatusListener, CastStatusListener):
             return
         dev = self._device
         assert dev is not None       # 연결된 적이 있어야 다시 연결을 시도함
+        ci = self._browser.devices.get(dev.uuid) if self._browser else None
+        if ci is not None and ci.host and ci.host != dev.host:     # IP가 바뀜 (D137)
+            _LOGGER.info("다시 연결: 검색에서 새 IP %s → %s", dev.host, ci.host)
+            dev = self._device = DeviceInfo(dev.uuid, dev.name, dev.model, ci.host)
         try:
             cast = self._open_cast(dev)
         except (PyChromecastError, OSError) as err:

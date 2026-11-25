@@ -261,8 +261,6 @@ STRINGS: dict[str, str] = {
         'Comprobando {ip}… Pulse [Conectar] cuando aparezca en la lista.',
     ' — 다시 연결 중…':
         ' — reconectando…',
-    ' — {n}초 동안 다시 찾는 중…':
-        ' — buscando de nuevo durante {n} s…',
     '동영상 열기':
         'Abrir vídeo',
     '재생 완료':

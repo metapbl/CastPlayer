@@ -1184,7 +1184,7 @@ def _reconnect_cases(check: Callable[[str, bool, str], None]) -> None:
     gone = ConnectionStatus(CONNECTION_STATUS_DISCONNECTED, None, None)
     req = MediaRequest(url="http://t/r", mime="video/mp4", title="t", duration=6000.0)
 
-    def run(fails: int, cut_after: float | None = None) -> dict:
+    def run(fails: int, cut_after: float | None = None, found_host: str | None = None) -> dict:
         ev = {"connected": [], "disconnected": 0, "tries": []}
         done = threading.Event()
 
@@ -1215,6 +1215,9 @@ def _reconnect_cases(check: Callable[[str, bool, str], None]) -> None:
 
         cm._open_cast = open_cast                # type: ignore[method-assign]
         cm._cast, cm._device, cm._req = old, dev, req
+        if found_host:                           # 검색 목록에 같은 기기가 새 IP로 보임
+            cm._browser = SimpleNamespace(devices={dev.uuid: SimpleNamespace(host=found_host)},
+                                          stop_discovery=lambda: None)
         try:
             cm._on_conn_status(old, lost)
             ev["lost_kept"] = cm._lost
@@ -1255,7 +1258,19 @@ def _reconnect_cases(check: Callable[[str, bool, str], None]) -> None:
         ev = run(fails=10_000, cut_after=0.25)
         return ev["after_cut"] == 0 and ev["disconnected"] == 0,             f"끊은 뒤 시도 {ev['after_cut']}회, 해제 알림 {ev['disconnected']}회"
 
-    for name, fn in (("다시 연결: 기한까지 같은 간격으로 마지막 IP에 시도한 뒤 포기", give_up),
+    def new_ip():
+        ev = run(fails=1, found_host="10.0.0.42")
+        hosts = [h for _, h in ev["tries"]]
+        dev = ev["connected"][0] if ev["connected"] else None
+        ok = hosts and all(h == "10.0.0.42" for h in hosts) and dev is not None and dev.host == "10.0.0.42"
+        return bool(ok), f"시도 IP {hosts}, 연결 {dev.host if dev else '-'}"
+
+    def window():
+        return CastManager.RECONNECT_FOR == 120.0, f"RECONNECT_FOR {CastManager.RECONNECT_FOR}"
+
+    for name, fn in (("F6-3 다시 연결 기한은 끊긴 뒤 120초 (D137)", window),
+                     ("F6-3 다시 연결 중 검색에 같은 기기가 새 IP로 보이면 그 IP로 시도 (D137)", new_ip),
+                     ("다시 연결: 기한까지 같은 간격으로 마지막 IP에 시도한 뒤 포기", give_up),
                      ("다시 연결: 도중 성공 → 끊김 기억 유지한 채 연결 알림", succeed),
                      ("다시 연결: 사용자가 끊으면 시도 중단", user_cut)):
         try:
@@ -1920,39 +1935,35 @@ def _lost_cases(check: Callable[[str, bool, str], None]) -> None:
 
     w, cm, ctrl, bridge = _gui(loaded=True)
     dev = cm.device
-    w.cfg.last_device_uuid = str(dev.uuid)
     bridge.media_status.emit(PlaybackState("PAUSED", 500.0, 6000.0, None))
     cm.drop(500.0, True)
-    bridge.connection_lost.emit(dev)
-    cm.device = None
-    bridge.disconnected.emit()                 # 다시 붙지 못해 연결 해제됨 → 창이 다시 찾음
-    bridge.devices_changed.emit([dev])
+    bridge.connection_lost.emit(dev)           # 120초 안에 다시 붙음 (D137)
     QApplication.processEvents()
-    asked = ("connect", (dev.uuid,)) in cm.calls and ctrl.active
+    kept = ctrl.active
     _connect(w, cm, bridge, dev)
     cm.answer(False)
     r = cm.loads[-1] if cm.loads else None
-    check("F6-2 일시정지 중 끊김 → 목록에 다시 나타나면 연결, 일시정지로 다시 불러옴",
-          asked and len(cm.loads) == 1 and r is not None and _start(r) == 500.0 and not r.autoplay,
-          f"송출 유지·연결 요청 {asked}, {_desc(cm)}")
+    check("F6-2 일시정지 중 끊겼다 다시 연결 → 송출 유지, 일시정지로 다시 불러옴",
+          kept and len(cm.loads) == 1 and r is not None and _start(r) == 500.0 and not r.autoplay,
+          f"송출 유지 {kept}, {_desc(cm)}")
     _close(w)
 
-    saved = mw_mod.RECONNECT_WINDOW
-    mw_mod.RECONNECT_WINDOW = 0.05             # 30초 → 시험에서는 줄임
-    try:
-        w, cm, ctrl, bridge = _gui(loaded=True)
-        route = ctrl._route   # pylint: disable=protected-access
-        cm.device = None
-        bridge.disconnected.emit()
-        QTest.qWait(250)
-        text = w.statusBar().currentMessage()
-        check("F6-4 재연결 시간이 지나면 안내 뒤 송출 정리",
-              text == "기기에 다시 연결하지 못했습니다. [연결]을 눌러 주세요." and not ctrl.active
-              and route in ctrl.server.unregistered and GRAY in w.conn_label.text(),
-              f"{text}, 송출 {'유지' if ctrl.active else '정리'}")
-        _close(w)
-    finally:
-        mw_mod.RECONNECT_WINDOW = saved
+    w, cm, ctrl, bridge = _gui(loaded=True)
+    route = ctrl._route   # pylint: disable=protected-access
+    dev = cm.device
+    bridge.connection_lost.emit(dev)
+    cm.device = None
+    bridge.disconnected.emit()                 # 120초 기한이 지나 포기 (D137: 추가 대기 없음)
+    QApplication.processEvents()
+    text = w.statusBar().currentMessage()
+    bridge.devices_changed.emit([dev])         # 포기 뒤 다시 보여도 자동 연결 안 함 (D139)
+    QApplication.processEvents()
+    auto = ("connect", (dev.uuid,)) in cm.calls
+    check("F6-4 다시 연결 기한이 지나면 바로 안내 뒤 송출 정리, 그 뒤 기기가 보여도 자동 연결 안 함 (D137, D139)",
+          text == "기기에 다시 연결하지 못했습니다. [연결]을 눌러 주세요." and not ctrl.active
+          and route in ctrl.server.unregistered and GRAY in w.conn_label.text() and not auto,
+          f"{text}, 송출 {'유지' if ctrl.active else '정리'}, 자동 연결 {auto}")
+    _close(w)
 
 
 def _log_slow_close_cases(check: Callable[[str, bool, str], None]) -> None:
@@ -2974,7 +2985,7 @@ def selftest() -> int:
             check(name, ok, detail)
         print("[자가검사] cast_manager.py — 세션 판정·끊긴 위치 기록")
         _manager_cases(check)
-        print("[자가검사] cast_manager.py — 마지막 IP로 다시 연결 (90초)")
+        print("[자가검사] cast_manager.py — 마지막 IP로 다시 연결 (120초, D137)")
         _reconnect_cases(check)
         _keep_lost_cases(check)
         print("[자가검사] --count-buffering — 버퍼링 횟수 판정 (D050)")

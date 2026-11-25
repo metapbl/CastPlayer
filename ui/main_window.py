@@ -9,7 +9,6 @@ import logging
 import os
 import shutil
 import threading
-import time
 from pathlib import Path
 from typing import Callable
 from uuid import UUID
@@ -44,7 +43,6 @@ VIDEO_EXTS = (".mp4", ".mkv", ".avi", ".mov", ".ts", ".m2ts",   # 도움말 창�
               ".webm", ".wmv", ".m4v", ".mpg", ".mpeg", ".flv")
 DISCOVERY_WINDOW_MS = 8000      # mDNS는 끝 신호가 없어 이 시간 뒤 찾기 결과를 알림 (D120)
 AUTO_HOST_FALLBACK_MS = 8000     # mDNS로 마지막 기기를 못 찾으면 저장된 IP로 검색
-RECONNECT_WINDOW = 30.0          # 끊긴 뒤 같은 UUID를 다시 찾는 시간(초)
 SEEK_STEP, SEEK_COALESCE_MS = 5.0, 300
 SEEK_BACK, SEEK_FWD = -10.0, 10.0   # 화면 버튼 (D093), 키 ←/→는 SEEK_STEP
 SYNC_WAIT = 1.5                     # 자막 싱크 버튼: 마지막 입력 뒤 이 시간(초)에 한 번 다시 불러옴
@@ -221,7 +219,6 @@ class MainWindow(QMainWindow):
         self._last_pos = 0.0
         self._expect_disconnect = False    # 우리가 끊는 중 (자동 재연결 안 함)
         self._auto_tried = False
-        self._reconnect_until = 0.0
         self._reconnect_uuid: UUID | None = None
         self._seek_acc = 0.0
         self._vol_updating = False
@@ -737,12 +734,7 @@ class MainWindow(QMainWindow):
         if self.cm.device is not None or self._conn is ST_BUSY:
             return
         uuids = {d.uuid for d in devs}
-        # 끊긴 뒤 자동 재연결
-        if (self._reconnect_uuid is not None and self._reconnect_uuid in uuids
-                and time.monotonic() < self._reconnect_until):
-            self._connect(self._reconnect_uuid)
-            return
-        # 시작 시 자동 연결 (UUID로 찾음 → 발견된 최신 IP로 연결)
+        # 시작 시 자동 연결 (끊긴 뒤 다시 연결은 CastManager가 120초까지, D137) (UUID로 찾음 → 발견된 최신 IP로 연결)
         saved = self._saved_uuid()
         if self.cfg.auto_connect and not self._auto_tried and saved is not None and saved in uuids:
             self._auto_tried = True
@@ -887,21 +879,12 @@ class MainWindow(QMainWindow):
             if self._conn is not ST_BUSY:
                 self._set_conn(ST_NONE)
             return
-        # 송출 자원·끊긴 위치는 RECONNECT_WINDOW 동안 유지 (D033 ②), 정리는 _reconnect_timeout
-        if self._reconnect_uuid is None and self.cfg.last_device_uuid:
-            self._reconnect_uuid = self._saved_uuid()
-        self._reconnect_until = time.monotonic() + RECONNECT_WINDOW
-        self._set_conn(ST_LOST, N_(" — {n}초 동안 다시 찾는 중…"), n=int(RECONNECT_WINDOW))
-        # 검색을 새로 띄우면 목록이 비어 mDNS 응답까지 기기가 안 보임 → 목록 유지 (D033 ③)
-        QTimer.singleShot(int(RECONNECT_WINDOW * 1000), self._reconnect_timeout)
-
-    def _reconnect_timeout(self) -> None:
-        if self.cm.device is None and self._conn is ST_LOST:
-            self._reconnect_uuid = None
-            self.ctrl.shutdown()
-            self.ctrl.forget_lost()
-            self._set_conn(ST_NONE)
-            self._msg(tr("기기에 다시 연결하지 못했습니다. [연결]을 눌러 주세요."), error=True)
+        # CastManager가 끊긴 뒤 120초까지 다시 연결하다 포기함 → 추가 대기 없이 정리 (D137)
+        self._reconnect_uuid = None
+        self.ctrl.shutdown()
+        self.ctrl.forget_lost()
+        self._set_conn(ST_NONE)
+        self._msg(tr("기기에 다시 연결하지 못했습니다. [연결]을 눌러 주세요."), error=True)
 
     # ================= 파일 =================
     def _open_dialog(self) -> None:

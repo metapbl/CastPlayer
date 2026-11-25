@@ -153,7 +153,6 @@ STRINGS: dict[str, str] = {
     "{ip} 확인 중… 목록에 나타나면 [연결]을 누르세요.":
         "Checking {ip}… Press [Connect] when it appears in the list.",
     " — 다시 연결 중…": " — reconnecting…",
-    " — {n}초 동안 다시 찾는 중…": " — searching again for {n} s…",
     "동영상 열기": "Open video",
     "재생 완료": "Playback finished",
     "캐시를 비웠습니다.": "The cache was cleared.",

@@ -1978,6 +1978,8 @@ def _lost_cases(check: Callable[[str, bool, str], None]) -> None:
     cm.answer(False)
     QApplication.processEvents()
     held, text, kept = len(cm.loads), w.statusBar().currentMessage(), ctrl.active
+    bridge.media_status.emit(PlaybackState("PLAYING", 11.6, 300.0, None))   # 유튜브의 재생 상태
+    QApplication.processEvents()
     w._toggle_play()                           # ▶  # pylint: disable=protected-access
     r = cm.loads[-1] if cm.loads else None
     check("F6-7 다시 연결 때 TV에 다른 앱 → 이어 재생하지 않고 안내, ▶는 끊긴 위치부터 (D138, D140)",
@@ -1999,6 +2001,26 @@ def _lost_cases(check: Callable[[str, bool, str], None]) -> None:
         bridge.disconnected.emit()             # 120초 기한이 지나 포기 (D137: 추가 대기 없음)
         QApplication.processEvents()
         return w, cm, ctrl, bridge, dev, w.statusBar().currentMessage()
+
+    saved_scan = mw_mod.RESUME_SCAN_MS
+    mw_mod.RESUME_SCAN_MS = 30                 # 10초 → 시험에서는 줄임
+    try:
+        w, cm, ctrl, bridge, dev, _t = give_up()
+        cm.calls.clear()
+        QTest.qWait(150)
+        scans = cm.names().count("rescan")
+        bridge.devices_changed.emit([dev])     # 다시 찾기로 그 기기가 보임
+        QApplication.processEvents()
+        cm.calls.clear()
+        QTest.qWait(150)
+        after_seen = cm.names().count("rescan")
+        label = w.btn_connect.text()
+        _close(w)
+    finally:
+        mw_mod.RESUME_SCAN_MS = saved_scan
+    check("F6-8 포기 뒤 그 기기가 보일 때까지 조용히 다시 찾기, 보이면 멈추고 [이어서 재생] (D139)",
+          scans >= 2 and after_seen == 0 and label == "이어서 재생",
+          f"다시 찾기 {scans}회 → 보인 뒤 {after_seen}회, 버튼 {label!r}")
 
     w, cm, ctrl, bridge, dev, text = give_up()
     route_gone = not ctrl.active

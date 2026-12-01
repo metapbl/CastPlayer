@@ -42,6 +42,7 @@ _LOGGER = logging.getLogger(__name__)
 VIDEO_EXTS = (".mp4", ".mkv", ".avi", ".mov", ".ts", ".m2ts",   # 도움말 창에 이 순서로 (흔한 것 먼저)
               ".webm", ".wmv", ".m4v", ".mpg", ".mpeg", ".flv")
 DISCOVERY_WINDOW_MS = 8000      # mDNS는 끝 신호가 없어 이 시간 뒤 찾기 결과를 알림 (D120)
+RESUME_SCAN_MS = 10_000          # 포기 뒤 그 기기가 보일 때까지 다시 찾는 간격 (D139)
 AUTO_HOST_FALLBACK_MS = 8000     # mDNS로 마지막 기기를 못 찾으면 저장된 IP로 검색
 SEEK_STEP, SEEK_COALESCE_MS = 5.0, 300
 SEEK_BACK, SEEK_FWD = -10.0, 10.0   # 화면 버튼 (D093), 키 ←/→는 SEEK_STEP
@@ -900,11 +901,21 @@ class MainWindow(QMainWindow):
         # 끊긴 위치는 프로그램을 끌 때까지 기억, 같은 기기가 보이면 [이어서 재생] (D139, D140)
         self._resume_uuid, self._reconnect_uuid = self._reconnect_uuid, None
         self._resume_seen = False
+        QTimer.singleShot(RESUME_SCAN_MS, self, self._resume_scan)
         self.ctrl.shutdown()
         self._set_conn(ST_NONE)
         self._msg(tr("기기에 다시 연결하지 못했습니다. 다시 보이면 [이어서 재생]을 누르세요.")
                   if self.ctrl.lost_point is not None
                   else tr("기기에 다시 연결하지 못했습니다. [연결]을 눌러 주세요."), error=True)
+
+    def _resume_scan(self) -> None:
+        """포기 뒤 그 기기가 다시 보일 때까지 조용히 다시 찾기 (D139).
+        mDNS 목록에 남아 있던 기기는 돌아와도 알림이 없어 새로고침해야 보였다 (2026-12-01 실기기)."""
+        if (self._resume_uuid is None or self._resume_seen or self.cm.device is not None
+                or self.ctrl.lost_point is None):
+            return
+        self.cm.rescan()
+        QTimer.singleShot(RESUME_SCAN_MS, self, self._resume_scan)
 
     # ================= 파일 =================
     def _open_dialog(self) -> None:
@@ -1045,7 +1056,8 @@ class MainWindow(QMainWindow):
 
     def _on_status(self, st: PlaybackState) -> None:
         self._state = st.player_state
-        if st.player_state in ("PLAYING", "PAUSED", "BUFFERING"):
+        # 송출이 없으면 TV의 다른 앱(유튜브 등) 상태 → ▶ 위치를 덮어쓰지 않음 (D138)
+        if st.player_state in ("PLAYING", "PAUSED", "BUFFERING") and self.ctrl.active:
             self._last_pos = st.position
             if not self._seek_timer.isActive():
                 self.seek.set_position(st.position)

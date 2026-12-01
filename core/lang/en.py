@@ -170,7 +170,7 @@ STRINGS: dict[str, str] = {
     "기기를 먼저 찾으세요 (F5).": "Search for devices first (F5).",
     "다시 연결됨. 끊긴 위치부터 이어 갑니다.": "Reconnected. Resuming from where it stopped.",
     '기기에 다시 연결하지 못했습니다. [연결]을 눌러 주세요.': 'Could not reconnect to the device. Press [Connect].',
-    '기기에 다시 연결하지 못했습니다. 다시 보이면 [이어서 재생]을 누르세요.': 'Could not reconnect to the device. When it appears again, press [Resume].',
+    '다시 연결하지 못했습니다. 기기가 보이면 [이어서 재생]': "Couldn't reconnect. [Resume] when the device appears",
     '이어서 재생': 'Resume',
     "파일이 없습니다: {path}": "File not found: {path}",
     "재생 요청을 보냈습니다.": "Play request sent.",

@@ -292,7 +292,7 @@ STRINGS: dict[str, str] = {
     '다시 연결됨. 끊긴 위치부터 이어 갑니다.':
         'Reconectado. Continuando desde donde se detuvo.',
     '기기에 다시 연결하지 못했습니다. [연결]을 눌러 주세요.': 'No se pudo volver a conectar al dispositivo. Pulse [Conectar].',
-    '기기에 다시 연결하지 못했습니다. 다시 보이면 [이어서 재생]을 누르세요.': 'No se pudo volver a conectar al dispositivo. Cuando vuelva a aparecer, pulse [Reanudar].',
+    '다시 연결하지 못했습니다. 기기가 보이면 [이어서 재생]': 'No se pudo reconectar. [Reanudar] al ver el dispositivo',
     '이어서 재생': 'Reanudar',
     '파일이 없습니다: {path}':
         'No se encontró el archivo: {path}',

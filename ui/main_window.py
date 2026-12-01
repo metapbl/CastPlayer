@@ -904,7 +904,7 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(RESUME_SCAN_MS, self, self._resume_scan)
         self.ctrl.shutdown()
         self._set_conn(ST_NONE)
-        self._msg(tr("기기에 다시 연결하지 못했습니다. 다시 보이면 [이어서 재생]을 누르세요.")
+        self._msg(tr("다시 연결하지 못했습니다. 기기가 보이면 [이어서 재생]")
                   if self.ctrl.lost_point is not None
                   else tr("기기에 다시 연결하지 못했습니다. [연결]을 눌러 주세요."), error=True)
 

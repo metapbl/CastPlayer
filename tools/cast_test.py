@@ -2029,7 +2029,7 @@ def _lost_cases(check: Callable[[str, bool, str], None]) -> None:
     QApplication.processEvents()
     auto = ("connect", (dev.uuid,)) in cm.calls
     check("F6-4 다시 연결 기한이 지나면 바로 안내 뒤 송출 정리, 기기가 보여도 자동 연결 안 함 (D137, D139)",
-          text == "기기에 다시 연결하지 못했습니다. 다시 보이면 [이어서 재생]을 누르세요."
+          text == "다시 연결하지 못했습니다. 기기가 보이면 [이어서 재생]"
           and route_gone and GRAY in w.conn_label.text() and not auto and not cm.loads,
           f"{text}, 송출 {'정리' if route_gone else '유지'}, 자동 연결 {auto}, 요청 {len(cm.loads)}")
     shown = w.btn_connect.text()
@@ -2069,6 +2069,16 @@ def _lost_cases(check: Callable[[str, bool, str], None]) -> None:
     after_other = w.btn_connect.text()
     other_loads = len(cm.loads)
     _close(w)
+    if sys.platform == "win32":                # 화면 없는 모드에는 Windows 글꼴이 없어 실제 폭과 다름
+        env = {**os.environ, "QT_QPA_PLATFORM": "windows"}
+        out = subprocess.run([sys.executable, "-c", "from tools.cast_test import _notice_widths; _notice_widths()"],
+                             capture_output=True, text=True, encoding="utf-8", env=env, timeout=60,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        rows = [ln.split() for ln in out.stdout.splitlines() if ln.startswith("W ")]
+        bad = [r for r in rows if int(r[3]) > int(r[4])]
+        check("F6-4 포기 안내는 6개 언어 모두 잘리지 않음: 기본 창(680)은 -v 배지까지, 가장 좁은 창(490)은 로그 표시 없이 (D141)",
+              len(rows) == 12 and not bad, f"넘침 {[' '.join(r[1:]) for r in bad]}, 행 {len(rows)} {out.stderr[-200:]}")
+
     w, cm, ctrl, bridge = _gui()               # 송출하던 파일 없음
     dev = _dev()
     _connect(w, cm, bridge, dev)
@@ -2083,6 +2093,28 @@ def _lost_cases(check: Callable[[str, bool, str], None]) -> None:
     check("F6-8 일시정지 중이었으면 일시정지로 이어짐, 연결 해제·다른 기기 연결 뒤에는 [연결] (D140, F6-5)",
           paused_ok and after_cut == "연결" and after_other == "연결" and other_loads == 0,
           f"일시정지 {paused_ok}, 연결 해제 뒤 {after_cut!r}, 다른 기기 뒤 원래 기기 {after_other!r}, 요청 {other_loads}")
+
+
+def _notice_widths() -> None:
+    """D141 폭 측정 (실제 Windows 글꼴, 창은 띄우지 않음): 'W 언어 조건 필요폭 남는폭' 줄."""
+    from core import i18n
+    from core.i18n import tr
+    app = QApplication.instance() or QApplication([])
+    assert isinstance(app, QApplication)
+    text = "다시 연결하지 못했습니다. 기기가 보이면 [이어서 재생]"
+    for lang in ("ko", "en", "ja", "zh_CN", "es", "ru"):
+        i18n.set_language(lang)
+        mw_mod.apply_language_font(app)
+        w, *_ = _gui()
+        w._verbose = True                      # pylint: disable=protected-access
+        w.state_label.setText(tr("정지"))
+        need = w.statusBar().fontMetrics().horizontalAdvance(tr(text))
+        for width, badge in ((680, True), (490, False)):
+            w._show_log(badge)                 # pylint: disable=protected-access
+            parts = (w.state_label, w.log_sep, w.log_badge) if badge else (w.state_label,)
+            used = sum(x.sizeHint().width() for x in parts) + 6 * len(parts) + 16   # 칸 사이·여백
+            print(f"W {lang} {width}{'+배지' if badge else ''} {need} {width - used}")
+        w.deleteLater()
 
 
 def _log_slow_close_cases(check: Callable[[str, bool, str], None]) -> None:

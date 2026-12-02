@@ -103,6 +103,7 @@
 | T24 | 자가검사는 모두 통과인데 출력에 AttributeError 스택이 찍힘 | Qt 신호 처리(슬롯)·뒤 스레드의 예외는 PySide6가 출력만 하고 호출한 쪽으로 올라오지 않아 `check`가 모름. 실제 원인은 F9-14 시험의 가짜 불러오기가 None을 돌려준 것 | 가짜 작업은 실제와 같은 모양을 돌려준다. 자가검사가 `sys.excepthook`·`threading.excepthook`으로 모아 "처리되지 않은 예외 없음"으로 판정 | 2026-11-21 자가검사 |
 | T25 | 첫 재생 직후 "TV가 이 영상을 재생하지 못했습니다" (추출이 3초 직후 끝난 경우) | 첫 LOAD 응답 0.57초 뒤 자막 다시 불러오기 LOAD → TV가 첫 것을 LOAD_CANCELLED, 두 번째를 2초 뒤 LOAD_FAILED(오류 코드 없음, 2026-11-25 `-v` 13:55:59) | 재생 요청~새 세션 PLAYING 사이(`CastManager.loading`)의 자막 다시 불러오기는 PLAYING 뒤로 미룸 | D134 |
 | T26 | 랜선을 다시 꽂은 뒤 재생하면 TV가 PC에 첫 요청을 보내기까지 늘 약 21초 (옛 T12·O103의 22초) | 랜선이 빠지면 Windows가 PC 쪽 TCP 연결을 지움(RST는 경로 없음으로 못 나감). 다시 꽂은 뒤 TV가 쌓아 둔 옛 연결로 요청을 보내면 PC가 응답 없이 버림(DropReason "transport endpoint was not found"). TV는 연결마다 약 10초 재전송하다 포기, 옛 연결 2개 × 10초 뒤 새 연결은 즉시 성공 (2026-11-25 pktmon, 6회 모두 21.2~21.7초) | 모든 응답에 `Connection: close` — TV가 연결을 쌓아 두지 않음 | D135 |
+| T27 | 상태 표시줄 문구 폭 시험이 실제와 다름 — 화면 없는 시험에서 영문이 실제의 2배 넘게 넓게 재짐 | 화면 없는 Qt(`QT_QPA_PLATFORM=offscreen`)에는 Windows 글꼴이 없어 "Sans Serif" 대체 글꼴로 잼 (2026-12-02) | 글자 폭 시험은 `windows` 플랫폼 하위 프로세스에서 창을 띄우지 않고 잰다(`tools/cast_test.py > _notice_widths`). 언어마다 창 하나를 다시 써서 시간을 줄임 | D141 |
 
 ## R§5 환경·도구
 - 개발 환경: Windows 11, PowerShell 7, Python 3.15.1 `.venv`(설계 기준 3.11+), PyChromecast 14.0.10, zeroconf 0.151.5, protobuf 7.36.2, PySide6 6.12.0, charset-normalizer 3.5.2 (2026-10-23 확인). PyInstaller 미설치

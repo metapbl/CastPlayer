@@ -3282,13 +3282,13 @@ GIF_MAX = 2_000_000   # GIF 하나당. README가 빨리 열리도록 (D089, D125
 SCENE_SEC = 1.25      # 장면 하나를 보여 주는 시간
 RESIZE_STEPS, RESIZE_SEC = 6, 0.06   # 창 높이가 바뀌는 사이 장면 수(-1)와 장 당 시간 (D131)
 GIF_MARGIN = 24       # 창 둘레 바탕 여백·그림자 (D131)
-GIF_VERSION = 2       # 그림을 바꾸면 올림: 같은 이름이면 GitHub 이미지 캐시가 옛 그림을 보여 줌 (D130)
+GIF_VERSION = 3       # 그림을 바꾸면 올림: 같은 이름이면 GitHub 이미지 캐시가 옛 그림을 보여 줌 (D130)
 
 
 def make_shots(out: Path) -> int:
     """가짜 TV를 붙인 실제 창을 찍어 demo-light-en-vN.gif·demo-dark-ko-vN.gif를 만든다 (D125, D129, D131).
     이름에 언어와 GIF_VERSION을 넣음: 이름이 같으면 GitHub 이미지 캐시가 옛 그림을 계속 보여 줌 (D130).
-    화면 없는 Qt는 글꼴이 없어 글자가 □로 나오므로 Windows 플랫폼에서 창을 띄우지 않고 찍는다."""
+    화면 없는 Qt는 글꼴이 없어 글자가 □로 나오므로 Windows 플랫폼에서 창을 잠깐 띄워 활성화하고 찍는다."""
     from PySide6.QtCore import Qt
     from core import i18n
     from core.i18n import N_, tr
@@ -3318,9 +3318,13 @@ def make_shots(out: Path) -> int:
         cfg = AppConfig(auto_connect=False)
         cfg.save = lambda: None
         w = mw_mod.MainWindow(cfg, cm, ctrl, bridge, set_log=lambda _on: None, log_error=None)
-        w.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
         w.resize(680, 0)
-        w.show()
+        w.show()                    # 화면에 띄워 활성화: 비활성 창은 라이트 메뉴바 글자가 흐림 (T28)
+        w.activateWindow()
+        w.raise_()
+        until = time.monotonic() + 0.8
+        while time.monotonic() < until and not w.isActiveWindow():
+            app.processEvents()
         cm.device = None
         bridge.devices_changed.emit([dev])
         return w, cm, ctrl, bridge

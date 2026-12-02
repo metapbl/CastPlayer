@@ -591,3 +591,12 @@ A: "A"
 Q: [관문] PRD 변경(D141 포기 안내 문구) 승인?
 A: "승인"
 
+
+### Q119 · 2026-12-02 · PRD 변경 · [U]
+Q: designarche 테마가 Arche Light/Dark 2.0.2로 바뀜(Windows 팔레트·고대비 따름). ① 강조색: Windows 강조색 / 고정 하늘색 유지 ② 고대비일 때 옵션 → 테마: 끄고 이유 표시 / 끄기만
+A: "Windows 강조색" · "끄고 이유 표시" (둘 다 추천안)
+→ D142, D143
+
+### Q120 · 2026-12-02 · PRD 변경 · [U]
+Q: [관문] PRD 변경(D142 Arche Light/Dark 테마, D143 고대비) 승인?
+A: "Approve"

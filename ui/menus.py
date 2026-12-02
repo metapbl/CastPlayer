@@ -18,6 +18,9 @@ class MenuActions:
     quit: QAction
     auto_connect: QAction
     themes: dict[str, QAction]     # system / dark / light
+    theme_group: QActionGroup
+    contrast_note: QAction         # 고대비일 때만 보이는 비활성 안내 (D143)
+    contrast_sep: QAction
     languages: dict[str, QAction]  # system / en·ko·zh_CN·ja·es·ru (F10)
     log_file: QAction
     open_logs: QAction
@@ -66,7 +69,10 @@ def build_menus(win: QMainWindow, auto_connect: bool, log_file: bool,
     o = _menu(bar, N_("옵션"))
     auto = _add(win, o, N_("시작 시 마지막 기기 자동 연결"), checked=auto_connect)
     t = _menu(o, N_("테마"))
-    group = QActionGroup(win)
+    note = _add(win, t, N_("고대비가 켜져 있습니다. 시스템 설정에서 바꾸세요."))
+    note.setEnabled(False)
+    note_sep = t.addSeparator()
+    group = theme_group = QActionGroup(win)
     themes = {}
     for key, text in (("system", N_("시스템 설정 따르기")), ("dark", N_("어둡게")),
                       ("light", N_("밝게"))):
@@ -93,8 +99,8 @@ def build_menus(win: QMainWindow, auto_connect: bool, log_file: bool,
     i.addSeparator()
     about = _add(win, i, N_("CastPlayer 정보"))
 
-    acts = MenuActions(open_file, rescan, add_ip, disconnect, quit_, auto, themes, languages,
-                       log, logs, cache, help_, about, list(_TEXTS))
+    acts = MenuActions(open_file, rescan, add_ip, disconnect, quit_, auto, themes, theme_group, note,
+                       note_sep, languages, log, logs, cache, help_, about, list(_TEXTS))
     retranslate_menus(acts)
     return acts
 

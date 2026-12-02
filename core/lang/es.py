@@ -360,6 +360,8 @@ STRINGS: dict[str, str] = {
         'Oscuro',
     '밝게':
         'Claro',
+    '고대비가 켜져 있습니다. 시스템 설정에서 바꾸세요.':
+        'El contraste alto está activado. Cámbielo en la configuración del sistema.',
     # ---- ui/tracks.py (F9-11, D096) ----
     '한국어': 'Coreano',
     '영어': 'Inglés',

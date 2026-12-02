@@ -208,6 +208,7 @@ STRINGS: dict[str, str] = {
     "시스템 설정 따르기": "Use system setting",
     "어둡게": "Dark",
     "밝게": "Light",
+    "고대비가 켜져 있습니다. 시스템 설정에서 바꾸세요.": "High contrast is on. Change it in system settings.",
     # ---- ui/tracks.py (F9-11, D096) ----
     '한국어': 'Korean',
     '영어': 'English',

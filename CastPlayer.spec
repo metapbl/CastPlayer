@@ -3,8 +3,7 @@
 import glob
 import shutil
 
-a = Analysis(['main.py'], datas=[('assets/cast.ico', 'assets'),          # 창 아이콘 (core.paths.asset_path)
-                                    ('assets/icons', 'assets/icons')])  # 테마 아이콘 (ui.theme)
+a = Analysis(['main.py'], datas=[('assets/cast.ico', 'assets')])         # 창 아이콘 (core.paths.asset_path)
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz,

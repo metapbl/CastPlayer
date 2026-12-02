@@ -96,6 +96,9 @@ QLabel#title[big="true"] { font-size: 19px; }
 QLabel#sub, QLabel#field, QLabel#drop_icon { color: @muted; }
 QPushButton[icon_btn="true"] { padding: 0; }
 QPushButton#big { border-radius: 20px; }
+QPushButton#logBadge { background: transparent; color: @text2; border: 1px solid @line2; border-radius: 4px; padding: 0 8px; }
+QPushButton#logBadge:hover { background: @raised; }
+QPushButton#logBadge:focus { border: 1px solid @accent; padding: 0 8px; }
 """
 
 
@@ -543,6 +546,7 @@ class MainWindow(QMainWindow):
         for code, act in a.languages.items():
             act.triggered.connect(lambda _c=False, c=code: self._set_language(c))
         theme.notifier.changed.connect(self._restyle)
+        self._sync_theme_menu()
         a.log_file.toggled.connect(self._toggle_log)
         a.open_logs.triggered.connect(self._open_logs)
         a.clear_cache.triggered.connect(self._clear_cache)
@@ -585,6 +589,14 @@ class MainWindow(QMainWindow):
         self.btn_fwd.setIcon(_fwd_icon())
         self._paint_status()
         self._set_conn(self._conn, self._conn_extra[0], **self._conn_extra[1])
+        self._sync_theme_menu()
+
+    def _sync_theme_menu(self) -> None:
+        """고대비면 OS 색이 우선이라 테마 선택을 끄고 이유를 보인다 (D143)."""
+        on = theme.high_contrast()
+        self.acts.theme_group.setEnabled(not on)
+        self.acts.contrast_note.setVisible(on)
+        self.acts.contrast_sep.setVisible(on)
 
     def _set_title(self, name: str) -> None:
         self._title = name

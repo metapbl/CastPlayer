@@ -1568,7 +1568,8 @@ def _plan_style_cases(check: Callable[[str, bool, str], None]) -> None:
 
 # ===================== GUI 자가검사 (화면 없는 Qt, D071) =====================
 # 테마를 적용하기 전이라 어둡게 색. 테마를 바꾸는 시험(F9-1)은 마지막에 돌고 되돌린다
-GREEN, GRAY, RED = (theme.color(st[1]) for st in (mw_mod.ST_OK, mw_mod.ST_NONE, mw_mod.ST_LOST))
+def _dot(st: tuple[str, str]) -> str:   # 연결 점 색. 테마를 적용한 뒤에만 읽을 수 있음
+    return theme.color(st[1])
 
 
 class _GuiCM(_FakeCM):
@@ -1661,7 +1662,7 @@ def _conn_cases(check: Callable[[str, bool, str], None]) -> None:
     asked = ("connect", (dev.uuid,)) in cm.calls
     _connect(w, cm, bridge, dev)
     check("F1-1 저장된 기기가 보이면 자동 연결 → ● 초록",
-          asked and GREEN in w.conn_label.text(), f"연결 요청 {asked}, {w.conn_label.text()}")
+          asked and _dot(mw_mod.ST_OK) in w.conn_label.text(), f"연결 요청 {asked}, {w.conn_label.text()}")
     _close(w)
 
     saved = mw_mod.AUTO_HOST_FALLBACK_MS
@@ -1672,7 +1673,7 @@ def _conn_cases(check: Callable[[str, bool, str], None]) -> None:
         QTest.qWait(150)
         text = w.statusBar().currentMessage()
         check("F1-3 저장된 기기를 못 찾음 → 안내, ● 회색",
-              text == "시험 TV을(를) 찾지 못했습니다." and GRAY in w.conn_label.text()
+              text == "시험 TV을(를) 찾지 못했습니다." and _dot(mw_mod.ST_NONE) in w.conn_label.text()
               and ("add_known_host", (dev.host,)) in cm.calls, f"{text}, {cm.names()}")
         _close(w)
     finally:
@@ -1942,7 +1943,7 @@ def _lost_cases(check: Callable[[str, bool, str], None]) -> None:
     cm.drop(1000.0, False)
     bridge.connection_lost.emit(dev)           # pychromecast가 스스로 다시 붙는 끊김
     QApplication.processEvents()
-    lost = RED in w.conn_label.text()
+    lost = _dot(mw_mod.ST_LOST) in w.conn_label.text()
     _connect(w, cm, bridge, dev)
     cm.answer(False)                           # 수신기 세션 없음
     r = cm.loads[-1] if cm.loads else None
@@ -2030,7 +2031,7 @@ def _lost_cases(check: Callable[[str, bool, str], None]) -> None:
     auto = ("connect", (dev.uuid,)) in cm.calls
     check("F6-4 다시 연결 기한이 지나면 바로 안내 뒤 송출 정리, 기기가 보여도 자동 연결 안 함 (D137, D139)",
           text == "다시 연결하지 못했습니다. 기기가 보이면 [이어서 재생]"
-          and route_gone and GRAY in w.conn_label.text() and not auto and not cm.loads,
+          and route_gone and _dot(mw_mod.ST_NONE) in w.conn_label.text() and not auto and not cm.loads,
           f"{text}, 송출 {'정리' if route_gone else '유지'}, 자동 연결 {auto}, 요청 {len(cm.loads)}")
     shown = w.btn_connect.text()
     w.btn_connect.click()
@@ -2109,6 +2110,7 @@ def _notice_widths() -> None:
     from core.i18n import tr
     app = QApplication.instance() or QApplication([])
     assert isinstance(app, QApplication)
+    theme.apply_theme(app, "system")
     text = "다시 연결하지 못했습니다. 기기가 보이면 [이어서 재생]"
     for lang in ("ko", "en", "ja", "zh_CN", "es", "ru"):
         i18n.set_language(lang)
@@ -2275,19 +2277,43 @@ def _ui_cases(check: Callable[[str, bool, str], None]) -> None:
     _close(w)
 
     cfg = AppConfig(auto_connect=False)
-    w, *_ = _gui(cfg=cfg)
-    first = theme.current()
-    w.acts.themes["light"].trigger()
-    QApplication.processEvents()
-    light = (theme.current(), cfg.theme, theme.color("base"))
-    _close(w)
-    w, *_ = _gui(cfg=cfg)
-    checked = w.acts.themes["light"].isChecked()
-    w.acts.themes["dark"].trigger()                # 뒤 시험을 위해 되돌림
-    _close(w)
+    first = cfg.theme
+    applied: list[str] = []
+    saved_apply = theme.apply_theme
+    # 화면 없는 Qt에는 색 모드가 없어 팔레트가 바뀌지 않으므로 넘긴 모드로 본다
+    theme.apply_theme = lambda app, mode: (applied.append(mode), saved_apply(app, mode))[1]
+    try:
+        w, *_ = _gui(cfg=cfg)
+        w.acts.themes["light"].trigger()
+        QApplication.processEvents()
+        light = (applied[-1:], cfg.theme)
+        _close(w)
+        w, *_ = _gui(cfg=cfg)
+        checked = w.acts.themes["light"].isChecked()
+        w.acts.themes["system"].trigger()          # 뒤 시험을 위해 되돌림
+        _close(w)
+    finally:
+        theme.apply_theme = saved_apply
     check("F9-1 옵션 → 테마 → 밝게: 바로 바뀌고 저장, 다시 열어도 밝게",
-          first is None and light == ("light", "light", theme.TOKENS["light"]["base"])
-          and checked, f"{first}, {light}, 다시 열었을 때 {checked}")
+          first == "system" and light == (["light"], "light") and checked,
+          f"{first}, {light}, 다시 열었을 때 {checked}")
+
+    saved_hc = theme.high_contrast
+    try:
+        theme.high_contrast = lambda: True
+        w, *_ = _gui()
+        a = w.acts
+        on = (a.theme_group.isEnabled(), a.contrast_note.isVisible(), a.contrast_note.isEnabled(),
+              a.contrast_note.text())
+        theme.high_contrast = lambda: False
+        theme.notifier.changed.emit()              # 고대비를 끈 것처럼
+        off = (a.theme_group.isEnabled(), a.contrast_note.isVisible())
+        _close(w)
+    finally:
+        theme.high_contrast = saved_hc
+    check("F9-21 고대비면 테마 항목 비활성·안내 보임, 끄면 다시 활성·안내 숨김 (D143)",
+          on == (False, True, False, "고대비가 켜져 있습니다. 시스템 설정에서 바꾸세요.") and off == (True, False),
+          f"켬 {on}, 끔 {off}")
 
 
 def _hangul_texts(w: Any) -> list[str]:
@@ -2716,7 +2742,9 @@ def _layout_cases(check: Callable[[str, bool, str], None]) -> None:
 
 def _gui_cases(check: Callable[[str, bool, str], None]) -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")   # 창을 화면에 띄우지 않음
-    _app = QApplication.instance() or QApplication([])
+    app = QApplication.instance() or QApplication([])
+    assert isinstance(app, QApplication)
+    theme.apply_theme(app, "system")                        # 2.0: 적용 전에는 색이 없음 (KeyError)
     for fn in (_conn_cases, _play_cases, _media_cases, _lost_cases, _log_slow_close_cases,
                _ui_cases, _lang_cases, _layout_cases, _track_text_cases, _state_line_cases, _status_more_cases, _cancel_cases,
                _thumb_cases):

@@ -8,5 +8,3 @@ select = ["E4", "E7", "E9", "F", "TID251"]
 [lint.per-file-ignores]
 # PySide6 금지는 core/에만
 "!core/**" = ["TID251"]
-# designarche가 생성하는 파일 — 고치지 않고 다시 생성한다 (D142)
-"ui/theme.py" = ["E731"]

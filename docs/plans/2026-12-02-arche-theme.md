@@ -2,7 +2,7 @@
 
 PRD F9. Graphite/Paper 1.4.3 → Arche Light/Dark 2.0.2 (designarche `references/pyside6-theme.md` Update 절).
 
-1. [x] 테마 파일 교체: 1.4.3 원본과 앱 `ui/theme.py`를 비교해 앱에서 직접 고친 곳은 창 QSS로 옮김 → 2.0.2를 `--force`로 생성 → 확인: `sorted(theme.TOKENS)`가 `['danger', 'success', 'success2', 'warn']` — 직접 고친 곳은 로그 배지 QSS 3줄뿐, `ui/main_window.py` QSS로 옮김. 생성 파일의 E731은 `ruff.toml`에서 그 파일만 제외
+1. [x] 테마 파일 교체: 1.4.3 원본과 앱 `ui/theme.py`를 비교해 앱에서 직접 고친 곳은 창 QSS로 옮김 → 2.0.2를 `--force`로 생성 → 확인: `sorted(theme.TOKENS)`가 `['danger', 'success', 'success2', 'warn']` — 직접 고친 곳은 로그 배지 QSS 3줄뿐, `ui/main_window.py` QSS로 옮김. 생성 파일의 E731은 2.0.3에서 고쳐져 `ruff.toml` 제외 없앰
 2. [x] 옛 흔적 정리: `assets/icons`, `CastPlayer.spec`의 아이콘 datas 줄, THIRD_PARTY_NOTICES·README 6개 언어의 Graphite/Paper 이름·아이콘 경로 → 확인: 저장소에서 `Graphite|Paper|assets/icons` 검색 결과가 결정·이력 문서뿐 — README·고지에는 원래 없었음
 3. [x] 창 QSS·색 사용 점검: `TOKENS[모드]`·`resolve()`·`icon_path` 두 인자 호출 없앰, base/surface 밝기를 가정한 규칙과 QMenu 규칙 확인 → 확인: ruff·pyright 통과, 시작 때 `Could not parse stylesheet` 없음 — 바탕 @base·카드 @surface 유지(카드를 @base로 바꾸면 라이트에서 켜진 버튼이 회색 채움으로 꺼진 버튼처럼 보임). 다크는 카드가 바탕보다 어두움
 4. [x] 고대비 메뉴(D143): 테마 항목 그룹 비활성 + 맨 위 안내(비활성 QAction·구분선), `notifier.changed`에 연결, 문구 5개 사전 → 확인: F9-21 자가검사

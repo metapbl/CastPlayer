@@ -1,5 +1,5 @@
 # Arche Light/Dark 테마 — PySide6 6.8 이상 (QStyleHints.setColorScheme). 고대비 감지는 6.10 이상.
-# Arche Light/Dark 테마 2.0.2. Copyright (c) 2026 metapbl. MIT License.
+# Arche Light/Dark 테마 2.0.3. Copyright (c) 2026 metapbl. MIT License.
 # 창별 QSS 는 @이름 으로 적어 qss() 로 바꾼다.
 # 색은 실행 중 OS 의 팔레트에서 읽는다. TOKENS 는 시스템에 없는 의미 색의 기준값뿐이다.
 # 설정 저장은 앱이 맡는다. 이 모듈은 mode 값만 받는다.
@@ -140,7 +140,10 @@ def _ink(background: str, candidates: list[str]) -> str:
 def derive(palette: QPalette, contrast: bool) -> dict[str, str]:
     """시스템 팔레트에서 색 이름 전부를 만든다. 색 값은 팔레트와 TOKENS(의미 색 기준값)에서만 온다."""
     role = QPalette.ColorRole
-    get = lambda r: palette.color(r).name()
+
+    def get(r: QPalette.ColorRole) -> str:
+        return palette.color(r).name()
+
     surface, base, text, button = get(role.Window), get(role.Base), get(role.WindowText), get(role.Button)
     highlight, on_highlight, link = get(role.Highlight), get(role.HighlightedText), get(role.Link)
     faint = palette.color(QPalette.ColorGroup.Disabled, role.WindowText).name()

@@ -2070,14 +2070,11 @@ def _lost_cases(check: Callable[[str, bool, str], None]) -> None:
     other_loads = len(cm.loads)
     _close(w)
     if sys.platform == "win32":                # 화면 없는 모드에는 Windows 글꼴이 없어 실제 폭과 다름
-        env = {**os.environ, "QT_QPA_PLATFORM": "windows"}
-        out = subprocess.run([sys.executable, "-c", "from tools.cast_test import _notice_widths; _notice_widths()"],
-                             capture_output=True, text=True, encoding="utf-8", env=env, timeout=60,
-                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        rows = [ln.split() for ln in out.stdout.splitlines() if ln.startswith("W ")]
+        stdout, stderr = (_WIDTHS or _start_widths()).communicate(timeout=60)
+        rows = [ln.split() for ln in stdout.splitlines() if ln.startswith("W ")]
         bad = [r for r in rows if int(r[3]) > int(r[4])]
         check("F6-4 포기 안내는 6개 언어 모두 잘리지 않음: 기본 창(680)은 -v 배지까지, 가장 좁은 창(490)은 로그 표시 없이 (D141)",
-              len(rows) == 12 and not bad, f"넘침 {[' '.join(r[1:]) for r in bad]}, 행 {len(rows)} {out.stderr[-200:]}")
+              len(rows) == 12 and not bad, f"넘침 {[' '.join(r[1:]) for r in bad]}, 행 {len(rows)} {stderr[-200:]}")
 
     w, cm, ctrl, bridge = _gui()               # 송출하던 파일 없음
     dev = _dev()
@@ -2093,6 +2090,17 @@ def _lost_cases(check: Callable[[str, bool, str], None]) -> None:
     check("F6-8 일시정지 중이었으면 일시정지로 이어짐, 연결 해제·다른 기기 연결 뒤에는 [연결] (D140, F6-5)",
           paused_ok and after_cut == "연결" and after_other == "연결" and other_loads == 0,
           f"일시정지 {paused_ok}, 연결 해제 뒤 {after_cut!r}, 다른 기기 뒤 원래 기기 {after_other!r}, 요청 {other_loads}")
+
+
+def _start_widths() -> subprocess.Popen[str]:
+    """_notice_widths를 실제 Windows 글꼴로 따로 띄움. 자가검사 시작 때 띄워 다른 시험과 겹쳐 돈다."""
+    return subprocess.Popen([sys.executable, "-c", "from tools.cast_test import _notice_widths; _notice_widths()"],
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                            env={**os.environ, "QT_QPA_PLATFORM": "windows"},
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
+_WIDTHS: subprocess.Popen[str] | None = None
 
 
 def _notice_widths() -> None:
@@ -3114,6 +3122,9 @@ def _i18n_cases(check: Callable[[str, bool, str], None]) -> None:
 
 
 def selftest() -> int:
+    global _WIDTHS  # pylint: disable=global-statement
+    if sys.platform == "win32":
+        _WIDTHS = _start_widths()
     oks: list[bool] = []
 
     def check(name: str, ok: bool, detail: str = "") -> None:

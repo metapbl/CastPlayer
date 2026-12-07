@@ -26,7 +26,7 @@
 - `core/encoders.py` — nvenc → qsv → amf → libx264 감지(720p 0.5초 시험, 20초 제한)
 - `core/keyframes.py` — ffprobe compact 출력을 이름으로 파싱, 캐시 `cache/keyframes/<sha1>.json`(키: 버전|경로|크기|mtime), 98% 이상 읽으면 사용
 - `core/transcoder.py` — `build_args`(`-copyts -start_at_zero`, 영상 복사 탐색 +0.25초, `MOVFLAGS`=frag_keyframe+empty_moov+default_base_moof+frag_discont+delay_moov, `-use_editlist 0`), `FFmpegProcess`(1회 실행, stderr 마지막 20줄)
-- `core/hls.py` — `SEG_LEN`=6, `WAIT_AHEAD`=3, `MAX_AHEAD`=10, `MEMORY_LIMIT`=512MB, `WAIT_TIMEOUT`=30. `fixed_timeline`(TRANSCODE), `keyframe_timeline`(REMUX). `HlsSession.get(name)`: init은 조각 0부터, 처음 받은 init만 사용, tfdt 보정 없음
+- `core/hls.py` — `SEG_LEN`=6, `WAIT_AHEAD`=3, `MAX_AHEAD`=10, `MEMORY_LIMIT`=512MB, `WAIT_TIMEOUT`=30. `fixed_timeline`(TRANSCODE), `keyframe_timeline`(REMUX). `HlsSession.get(name)`: init은 조각 0부터, 처음 받은 init만 사용(재시작한 ffmpeg의 init은 달라도 버림), tfdt 보정 없음(.ts 탐색 때 영상 첫 tfdt가 약 1.9초 늦지만 체감 문제 없음, D145)
 - `core/subtitles.py` — 인코딩 판별 UTF-16 BOM → UTF-8 BOM → UTF-8 → CP949 → charset-normalizer, SRT/SMI/ASS 파서, `SubtitleSet.auto_select`, `text_style(scale)`
 - `core/player.py` — `PlaybackController`: load, play, seek, set_audio, select_subtitle, set_subtitle_scale, adjust_subtitle_delay(wait), `mark_lost`/`recover`/`forget_lost`(세대 번호 `_lost_gen`), stop, shutdown
 - `ui/main_window.py` — 상수 `AUTO_HOST_FALLBACK_MS`=8000, `RECONNECT_WINDOW`=30, `SEEK_STEP`=5, `SEEK_COALESCE_MS`=300, `VOL_STEP`=5. 연결 흐름: `_connect`, `_connect_selected`(`_reconnect_uuid=None`), `_on_connected`(resume이면 `ctrl.recover()`), `_on_lost`, `_on_disconnected`(곧바로 `ctrl.shutdown()` → `cm.rescan()`), `_reconnect_timeout`

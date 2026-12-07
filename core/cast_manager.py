@@ -171,6 +171,7 @@ class CastManager(MediaStatusListener, CastStatusListener):
     RETRY_WAIT = 5.0         # 시도 한 번의 연결 대기(초)
     FIND_WAIT = 10.0         # [연결] 때 목록에 기기가 없으면 나타나길 기다리는 시간(초) (D033 ③)
     CMD_TIMEOUT = 5.0
+    JUMP_SEC = 3.0       # 예상 위치와 이만큼(초) 넘게 다르면 "위치 점프" 기록 (O109)
     LAUNCH_WAIT = 30.0   # 수신 앱 실행 대기(초). 다른 Android 앱이 떠 있으면 약 18초 걸림 (O105)
     READY_WAIT = 5.0     # 다시 연결 후 앱 채널·수신기 상태를 기다리는 최대 시간(초)
     READY_POLL = 0.2     # 그 사이 다시 시도·확인 간격(초)
@@ -958,12 +959,20 @@ class CastManager(MediaStatusListener, CastStatusListener):
                 self._submit(lambda: self._media_cmd("seek", seek_to))
         prev, since = self._play_state
         now = time.monotonic()
+        req = self._req
+        pos = self._held_pos(status)
+        # TV 리모컨 탐색은 우리를 거치지 않음 → 예상 위치와 크게 다르면 기록 (O109).
+        # 버퍼링 판정이 이 줄 뒤의 버퍼링을 빼도록 상태 전환 줄보다 먼저 남김
+        rec = self._last_point
+        if (rec is not None and req is not None and rec[0] == req.url == status.content_id
+                and status.player_state in _ACTIVE_STATES and self._load_from is None):
+            want = rec[1] + (now - rec[3] if rec[2] == MEDIA_PLAYER_STATE_PLAYING else 0.0)
+            if abs(pos - want) > self.JUMP_SEC:
+                _LOGGER.info("위치 점프: %.1f → %.1f초", want, pos)
         # UNKNOWN은 끊기기 직전의 빈 상태라 전환으로 세지 않음
         if status.player_state not in (prev, "UNKNOWN"):
             _LOGGER.info("재생 상태: %s → %s, %.1f초", prev, status.player_state, now - since)
             self._play_state = (status.player_state, now)
-        req = self._req
-        pos = self._held_pos(status)
         state = PlaybackState(
             player_state=status.player_state,
             position=pos,

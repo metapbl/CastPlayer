@@ -921,6 +921,33 @@ def _manager_cases(check: Callable[[str, bool, str], None]) -> None:
         secs = float(lines[1].split(", ")[1].rstrip("초")) if len(lines) > 1 else -1.0
         return heads == want and secs >= 0.2, f"{lines}"
 
+    def jump_log():
+        """TV 리모컨 탐색(O109): 위치가 크게 뛰면 상태 전환 줄보다 먼저 '위치 점프:' 한 줄."""
+        lines: list[str] = []
+
+        class _Grab(logging.Handler):
+            def emit(self, record: logging.LogRecord) -> None:
+                lines.append(record.getMessage().split(",")[0])
+
+        log = logging.getLogger("core.cast_manager")
+        grab, level, prop = _Grab(), log.level, log.propagate
+        log.addHandler(grab)
+        log.setLevel(logging.INFO)
+        log.propagate = False
+        try:
+            cm._req, cm._last_point = req_a, None
+            cm._play_state = ("PLAYING", time.monotonic())
+            cm.new_media_status(status(req_a.url, "PLAYING", 10.0))
+            cm.new_media_status(status(req_a.url, "PAUSED", 10.5))    # 자연스러운 진행 → 없음
+            cm.new_media_status(status(req_a.url, "PLAYING", 20.5))   # 리모컨 +10초
+        finally:
+            log.removeHandler(grab)
+            log.setLevel(level)
+            log.propagate = prop
+        want = ["재생 상태: PLAYING → PAUSED", "위치 점프: 10.5 → 20.5초",
+                "재생 상태: PAUSED → PLAYING"]
+        return lines == want, f"{lines}"
+
     # ---- 연달아 끊김·확인 중 끊김·수신기 상태 대기 ----
     apps_reply = (True, {"status": {"applications": [{"appId": "CC1AD845"}]}})  # 기본 수신 앱
     media_reply = (True, {"status": [{"playerState": "PLAYING",
@@ -1172,6 +1199,7 @@ def _manager_cases(check: Callable[[str, bool, str], None]) -> None:
         case("세션 확인: 대기 요청 강제 완료(False) → '응답 없음'", ask_false)
         case("끊긴 위치: 일시정지 중 (빈 상태에 지워지지 않음)", point_paused)
         case("재생 상태 전환 로그: 바뀔 때만 한 줄, 이전 상태 유지 시간", state_log)
+        case("위치 점프 로그: 리모컨 탐색은 상태 전환 줄보다 먼저 (O109)", jump_log)
         case("끊긴 위치: 재생 중 경과 시간 반영", point_playing)
         case("끊긴 위치: 첫 상태 전 끊김 → 시작 위치·autoplay 기준", point_before_first_status)
         case("끊긴 위치: 연달아 두 번 끊김 → 처음 위치 유지", point_double_lost)
@@ -1389,13 +1417,15 @@ def _buffering_cases(check: Callable[[str, bool, str], None]) -> None:
         ln("10:07:00", "자막 싱크 반영: 1250.0초에서 다시 불러옴"),
         ln("10:07:11", "재생 상태: PLAYING → BUFFERING, 11.0초"),    # 10초 넘음 → 셈
         ln("10:08:00", "재생 상태: BUFFERING → PLAYING, 0.5초"),     # 다른 전환 → 무시
+        ln("10:09:00", "위치 점프: 1300.0 → 1310.0초"),              # 리모컨 탐색 (O109)
+        ln("10:09:02", "재생 상태: PLAYING → BUFFERING, 60.0초"),    # 점프 뒤 2초 → 뺌
         "깨진 줄",
     ]
     try:
         counted, excluded, span = count_buffering_lines(lines)
         ok = ([t[11:19] for t, _ in counted] == ["10:05:00", "10:07:11"]
-              and [why for _, why in excluded] == ["재생:", "탐색:"]
-              and span == 480.0)
+              and [why for _, why in excluded] == ["재생:", "탐색:", "위치 점프:"]
+              and span == 542.0)
         detail = f"셈 {len(counted)}회, 뺌 {len(excluded)}회, 구간 {span:.0f}초"
     except Exception as err:  # pylint: disable=broad-except
         ok, detail = False, f"예외: {err!r}"
@@ -3225,7 +3255,7 @@ def selftest() -> int:
 # ===================== 버퍼링 판정 (D050) =====================
 BUFFER_EVENT = "재생 상태: PLAYING → BUFFERING"
 BUFFER_GRACE = 10.0     # 이 조작들 뒤 이 시간(초) 안의 버퍼링은 세지 않음
-BUFFER_TRIGGERS = ("재생:", "탐색:", "음성 변경:", "자막 싱크 반영:")
+BUFFER_TRIGGERS = ("재생:", "탐색:", "위치 점프:", "음성 변경:", "자막 싱크 반영:")
 
 
 def count_buffering_lines(lines) -> tuple[list[tuple[str, str]], list[tuple[str, str]], float]:

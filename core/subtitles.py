@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from .i18n import N_, tr
+from .i18n import N_, language, tr
 from .paths import cache_dir, ffmpeg_path
 from .probe import MediaInfo, SubtitleStream
 from .proc import NO_WINDOW, bind_to_job, read_bytes
@@ -503,9 +503,14 @@ def extract_embedded(info: MediaInfo, streams: list[SubtitleStream],
 
 
 # ================= 그림 자막 OCR =================
+def _ocr_lang(lang: str) -> str:
+    """언어 정보 없는 그림 자막은 화면 언어 모델로 읽어 봄 (D158). zh_CN → zh."""
+    return language().split("_")[0] if lang == "und" else lang
+
+
 def _ocr_note(lang: str) -> str:
     from .ocr import can_read   # 순환 import: ocr이 이 모듈의 Cue를 씀
-    return OCR_TODO if can_read(lang) else OCR_NOLANG
+    return OCR_TODO if can_read(_ocr_lang(lang)) else OCR_NOLANG
 
 
 def _ocr_cache(info: MediaInfo, track: SubtitleTrack) -> tuple[Path, int]:
@@ -525,8 +530,9 @@ def ocr_track(info: MediaInfo, track: SubtitleTrack, on_progress: ProgressFn | N
     cached = _read_cache(cf)
     if k in cached:
         return cached[k]
+    lang = _ocr_lang(track.language)
     if track.external:
-        cues = ocr.convert(info.path.parent / track.label, track.language, on_progress)
+        cues = ocr.convert(info.path.parent / track.label, lang, on_progress)
     else:
         cf.parent.mkdir(parents=True, exist_ok=True)
         sup = cf.with_suffix(".sup")
@@ -540,7 +546,7 @@ def ocr_track(info: MediaInfo, track: SubtitleTrack, on_progress: ProgressFn | N
                                 "-nostats", "-progress", "pipe:1", "-y", "-i", str(info.path),
                                 "-map", f"0:{k}", "-c:s", "copy", "-f", "sup", str(sup)],
                                info.duration, half, size)
-            cues = ocr.convert(sup, track.language, (lambda p: on_progress(50 + p // 2)) if on_progress else None)
+            cues = ocr.convert(sup, lang, (lambda p: on_progress(50 + p // 2)) if on_progress else None)
         finally:
             sup.unlink(missing_ok=True)
     cached[k] = cues

@@ -2908,6 +2908,7 @@ def _ocr_list_cases(check: Callable[[str, bool, str], None]) -> None:
         Path(tmp, "movie.eng.idx").write_text("# VobSub index file\n", encoding="utf-8")
         Path(tmp, "movie.eng.sub").write_bytes(b"")
         Path(tmp, "movie.idx").write_text("", encoding="utf-8")            # 짝 .sub 없음
+        Path(tmp, "movie.sup").write_bytes(b"PG")                         # 언어 없음 → 화면 언어로 (D158)
         st = lambda i, codec, lang: SubtitleStream(i, i - 2, codec, lang, "", False, False)  # noqa: E731
         info = MediaInfo(video, "matroska,webm", 600.0, v, (), (
             st(2, "hdmv_pgs_subtitle", "kor"), st(3, "dvd_subtitle", "kor"), st(4, "hdmv_pgs_subtitle", "tha")))
@@ -2922,23 +2923,35 @@ def _ocr_list_cases(check: Callable[[str, bool, str], None]) -> None:
               and got.get("ext:movie.idx") == (False, "읽기 실패", "und"), f"{got}")
         check("F5-10 모델 없는 언어(태국어) PGS는 회색 \"이 언어는 변환 못 함\" (D154)",
               got.get("emb:4") == (False, "이 언어는 변환 못 함", "tha"), f"{got}")
+        check("언어 정보 없는 그림 자막은 고를 수 있고 화면 언어로 읽음 (D158)",
+              got.get("ext:movie.sup") == (True, "변환 전", "und"), f"{got}")
 
         calls: list[str] = []
         saved = ocr_mod.convert
         ocr_mod.convert = lambda path, lang, _p=None: calls.append(f"{path.name} {lang}") or [Cue(1.0, 2.0, "안녕")]
         sup = next(t for t in subs.tracks if t.key == "ext:movie.kor.sup")
-        cache_file = subs_mod._cache_file(Path(tmp, "movie.kor.sup"), "ocr")
+        und = next(t for t in subs.tracks if t.key == "ext:movie.sup")
+        cache_files = [subs_mod._cache_file(Path(tmp, n), "ocr") for n in ("movie.kor.sup", "movie.sup")]
         try:
             first = subs_mod.ocr_track(info, sup)
             again = subs_mod.ocr_track(info, sup)
             after = subs_mod.load_subtitles(info).find("ext:movie.kor.sup")
+            saved_lang = subs_mod.language
+            subs_mod.language = lambda: "zh_CN"
+            try:
+                subs_mod.ocr_track(info, und)
+            finally:
+                subs_mod.language = saved_lang
         finally:
             ocr_mod.convert = saved
-            cache_file.unlink(missing_ok=True)
+            for cf in cache_files:
+                cf.unlink(missing_ok=True)
         check("그림 자막 변환 결과는 캐시: 같은 트랙을 다시 고르면 다시 변환하지 않고, 다시 열면 바로 송출 가능 (D155)",
-              calls == ["movie.kor.sup ko"] and first == again == [Cue(1.0, 2.0, "안녕")]
+              calls[:1] == ["movie.kor.sup ko"] and first == again == [Cue(1.0, 2.0, "안녕")]
               and after is not None and after.supported and after.track_id > 0 and after.image,
               f"변환 {calls}, 다시 연 트랙 {after}")
+        check("언어 정보 없는 그림 자막은 화면 언어 모델로 변환 (화면 简体中文 → zh) (D158)",
+              calls[1:] == ["movie.sup zh"], f"{calls}")
 
     def t(key: str, lang: str, ext: bool = False, image: bool = False) -> SubtitleTrack:
         return SubtitleTrack(key, key, lang, not image, () if image else (Cue(0.0, 1.0, "a"),), external=ext,

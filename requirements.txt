@@ -1,3 +1,16 @@
 pychromecast
 PySide6>=6.7
 charset-normalizer
+# 그림 자막 OCR (D146, D153). pgsrip은 opencv-python을 요구하지만 RapidOCR의 headless판 하나만 쓰려고
+# 따로 설치한다: pip install --no-deps pgsrip==0.4.0. 아래는 pgsrip이 import할 때 필요한 것
+rapidocr==3.10.1
+onnxruntime==1.32.0
+appdirs
+babelfish
+cleanit
+click
+pysrt
+pytesseract
+PyYAML
+setuptools
+trakit

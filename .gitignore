@@ -36,3 +36,6 @@ bin/*.exe
 .claude/settings.local.json
 CLAUDE.local.md
 .metarche/.unchecked
+
+# OCR 모델: python -m core.ocr --fetch로 받음, 빌드 때 동봉 (D154)
+models/

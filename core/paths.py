@@ -40,6 +40,11 @@ def cache_dir() -> Path:
     return app_dir() / "cache"
 
 
+def models_dir() -> Path:
+    """그림 자막 OCR 모델 (D154). 소스 실행은 프로그램 옆 models/, exe는 _internal/models/."""
+    return Path(getattr(sys, "_MEIPASS", app_dir())) / "models"
+
+
 def asset_path(name: str) -> Path:
     """함께 배포하는 파일(아이콘 등). exe에서는 _internal(sys._MEIPASS) 아래에 있다."""
     return Path(getattr(sys, "_MEIPASS", app_dir())) / "assets" / name

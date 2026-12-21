@@ -45,8 +45,8 @@ Status: approved (2026-12-21) | 수준: 기본 | 갱신: 2026-12-21
 - 없음. 생기면 저장소에 커밋하지 않고 이 표에 적는다. `.claude/settings.json`이 `.env`·`*.pem`·`*.key` 읽기를 막는다 [X] (D072, metarche U2)
 
 ## 8. 의존성
-- lock 파일: `requirements.lock.txt` (`.venv`에서 `pip freeze`로 만들고 커밋, 라이브러리를 바꿀 때 다시 만든다) [U] (D072)
-- 취약점 검사 명령: 공개 배포(zip) 전에 `.venv\Scripts\pip-audit -r requirements.lock.txt`. `pip-audit` 설치는 실행 전 확인 (D048) [U] (D072)
+- lock 파일: `requirements.lock.txt` (`.venv`에서 `pip freeze`로 만들고 커밋, 라이브러리를 바꿀 때 다시 만든다). 설치는 `pip install --no-deps -r requirements.lock.txt`(opencv-python을 넣지 않음) [U] (D072, D153)
+- 취약점 검사 명령: 공개 배포(zip) 전에 `.venv\Scripts\pip-audit -r requirements.lock.txt --no-deps`. `pip-audit` 설치는 실행 전 확인 (D048) [U] (D072)
 - 첫 검사: 2026-11-02, pip-audit 2.10.1, 알려진 취약점 없음
 - ffmpeg는 동봉하지 않으므로 사용자가 설치한 버전을 따른다 [X] (D042)
 - OCR 모델(PP-OCRv6 small, PP-OCRv5 korean·cyrillic, Apache-2.0)은 RapidOCR 공식 배포처에서 빌드 때 받아 배포물에 넣고, 파일 이름과 SHA256을 THIRD_PARTY_NOTICES에 적는다. 실행 중에는 내려받지 않는다 [AI] (D154)

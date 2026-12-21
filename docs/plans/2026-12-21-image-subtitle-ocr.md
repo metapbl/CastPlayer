@@ -1,0 +1,41 @@
+# 그림 자막 OCR (D146~D156)
+Status: active | Started: 2026-12-21 | Source: PRD F5, §2.1·§2.3·§2.6·§4·§5 (D146~D156)
+
+Goal: 내장 PGS와 영상 옆 `.sup`·`.idx`+`.sub` 그림 자막을 고르면(자동 선택 포함) 뒤에서 RapidOCR로 글자로 바꿔 다른 자막처럼 TV에 보인다. 컨테이너 안의 VobSub·DVB는 회색 "지원 안 함" 그대로다. 인터넷 연결 없이 동봉 모델만 쓴다.
+Structure:
+- `core/ocr.py` (새로) — 그림 자막 → `Cue` 목록. pgsrip의 PGS·VobSub 해석과 RapidOCR 엔진(`download=False`, `models/` 동봉 모델), 진행률·취소, 스레드 수 제한, 언어 → 모델 판단. `python -m core.ocr --fetch`로 개발자가 모델을 `models/`에 받음
+- `core/subtitles.py` — 그림 자막 트랙(내장 PGS·외부 `.sup`·`.idx`) 목록, 상태 글(변환 전·변환 중·변환 실패·이 언어는 변환 못 함·지원 안 함), 자동 선택 순서, 변환 결과 캐시(`cache/subtitles`)
+- `core/player.py` — `_OcrJob`(내장 자막 `_SubJob`과 같은 모양): 고르거나 자동 선택되면 시작, 다른 자막·정지·새 파일이면 취소, 끝나면 새 묶음으로 바꾸고 그 트랙이 켜져 있으면 다시 불러오기(D112)
+- `ui/tracks.py`·`ui/dialogs.py`·`core/lang/*.py` — 목록 표기, 도움말 지원 형식 칩, 새 문장 5개 사전
+- `requirements.txt`·`requirements.lock.txt`·`CastPlayer.spec`·`THIRD_PARTY_NOTICES.md`·`README*.md`·`.gitignore`(`models/`)
+Global constraints: core는 Qt를 import하지 않는다(D003). 자막 문장은 `tr()`와 5개 사전을 같은 커밋에서(D084). README를 바꾸면 6개 언어를 같은 커밋에서(D086). 테스트는 `tools/cast_test.py`에만(D031). 자가검사 20초 이내(D104). 영화 자막 데이터·실제 파일 이름을 저장소에 넣지 않는다(D041). 실행 중 네트워크 접근 없음(D154). `pip install`은 실행 전 확인(D048).
+Test seam: `PlaybackController.load()`·`select_subtitle()`·`stop()`과 `SubtitleSet.tracks`/`auto_select()` (가짜 cast + 가짜 OCR 엔진). 진짜 모델은 `core.ocr`의 공개 함수에 합성 그림으로.
+
+## Tasks
+- [ ] 1. 개발 환경 Python 3.13: `.venv`를 3.13으로 다시 만들고 기존 requirements + pyinstaller·pip-audit·ruff 설치, `pyrightconfig.json`의 Python 버전 확인 (D152)
+  - Check: `--selftest` 160/160·20초 이내, `ruff check`·`pyright` 0건 — 동작 변경 없음(구조 작업)
+- [ ] 2. OCR 의존성·모델: requirements에 `pgsrip`(`--no-deps`, 설치 명령을 README 개발자 절에) + pgsrip·RapidOCR이 실제로 import하는 의존성, `opencv-python-headless`만. `core/ocr.py`의 `--fetch`가 세 모델(PP-OCRv6 small, PP-OCRv5 korean, cyrillic)을 `models/`에 받음. `models/`는 git 제외. lock 다시 만듦 (D153, D154) (after: 1)
+  - Check: `pip list`에 `opencv-python`(headless 아닌 것) 없음, `python -m core.ocr --fetch` 뒤 `models/`에 3개 파일·SHA256 출력, `pip-audit -r requirements.lock.txt` 알려진 취약점 0
+- [ ] 3. `core/ocr.py` 변환 함수: `.sup`/`.idx` 경로 + 언어 → `Cue` 목록, `on_progress(pct)`가 예외를 던지면 즉시 멈춤, 스레드 수 = 코어 절반(최소 1), 모델 없는 언어는 `OcrUnsupported`, 해석 실패·글자 0개는 `SubtitleError`. 결과 글자는 기존 자막처럼 이스케이프(보안 정책 §4) (D146, D151, D154, D156) (after: 2)
+  - 먼저 실패하는 시험: `tools/cast_test.py`에 최소 PGS 작성기(합성 그림 → `.sup`)를 두고, Qt로 그린 "안녕하세요"·"Hello"(기울임 1개 포함) 3장을 `.sup`으로 만들어 진짜 모델로 읽음 → 같은 글자·시각. 태국어 언어 코드 → `OcrUnsupported`. 깨진 `.sup` → `SubtitleError`. 진행 콜백이 예외를 던지면 그 자리에서 멈춤
+  - Check: `--selftest` 통과, 이 시험들 합쳐 3초 이내
+- [ ] 4. 자막 목록: 내장 PGS는 고를 수 있는 그림 트랙(변환 전), 내장 VobSub·DVB·xsub는 회색 "지원 안 함", 외부 `.sup`·`.idx`(+같은 이름 `.sub`)를 외부 그림 트랙으로, 모델 없는 언어는 회색 "이 언어는 변환 못 함". 자동 선택: 외부 그 언어 → 내장 텍스트 그 언어 → 내장 그림 그 언어 → 첫 외부 → 끄기. 변환 결과 캐시는 `cache/subtitles`에 (D148, D149, D150, D154, D155) (after: 3)
+  - 먼저 실패하는 시험: F5-2(고침), F5-11, F5-10의 "이 언어는 변환 못 함" 절반, F5-7 순서에 그림 자막 끼움. 캐시가 있으면 다시 변환하지 않음(가짜 엔진 호출 0회)
+  - Check: `--selftest` 통과
+- [ ] 5. 뒤에서 변환 `_OcrJob`: 그림 트랙을 고르거나 자동 선택되면 내장은 ffmpeg로 `.sup`을 꺼내고(진행률 앞 절반) OCR(뒤 절반), 목록에 "변환 중 n%", 끝나면 새 묶음으로 바꾸고 싱크값을 옮기고 그 트랙이 켜져 있으면 다시 불러오기(재생 시작 전이면 D134 규칙). 다른 자막·끄기·정지·새 파일이면 취소(남는 ffmpeg·스레드 없음), 실패는 그 트랙만 "변환 실패", 연결 끊긴 동안은 D029대로 멈추지 않음 (D147, D151) (after: 4)
+  - 먼저 실패하는 시험: F5-8(화면 한국어 + 내장 PGS뿐 → 자동 선택 → 진행 알림 → 다시 불러오기 1회, 가짜 엔진), F5-9(변환 중 다른 자막 → 취소, `Get-Process ffmpeg` 증가 없음), F5-10의 "변환 실패" 절반(가짜 엔진이 예외 → 회색, 재생 계속)
+  - Check: `--selftest` 통과
+- [ ] 6. 화면: 목록 표기("변환 중 n%"·"변환 실패"·"이 언어는 변환 못 함"·그림 자막 줄 표기), 도움말 지원 형식 칩(PGS 지원, VobSub ✕ 유지), 새 문장 5개 사전 (D146, D150) (after: 5)
+  - 먼저 실패하는 시험: GUI 자가검사(offscreen) — 목록 글과 회색 여부, 도움말 칩 목록, 사전에 새 키 빠짐 없음(기존 사전 검사)
+  - Check: `--selftest` 통과
+- [ ] 7. 배포 준비: `CastPlayer.spec`에 `models/`·onnxruntime 넣기, `THIRD_PARTY_NOTICES.md`(pgsrip·onnxruntime MIT, RapidOCR·opencv·PP-OCR 모델 Apache-2.0, 모델 파일 이름·SHA256), README 6개 언어(지원 형식, 한계: 말줄임표 누락·컨테이너 안 VobSub 미지원·변환 시간, 개발자 설치 명령) (D146, D151, D153, D154) (after: 6)
+  - Check: 빌드(실행 전 확인) → `dist\CastPlayer`에 모델 3개·onnxruntime DLL 있음, 시험 흔적(`bin`·`logs`·`cache`·`config.json`) 없음, 빌드 exe에서 OCR이 도는지는 8번 실기기 ⑦에서 빌드본으로 확인, zip 크기 기록. README 6개 언어가 같은 절 구성(readme.md §6)
+- [ ] 8. Acceptance — PRD F5 인수 기준 전체와 성공 기준
+  - Check: 전체 시험 `.venv\Scripts\python -m tools.cast_test --selftest --log` 통과·20초 이내 | Device: F5-12 — 한국어 PGS 영화를 GUI로 열어(로그 기록 켬) ① 목록에서 PGS가 고를 수 있게 보임 ② 자동 선택되고 "변환 중 n%"가 오름 ③ 약 1분 안에 TV에 자막이 텍스트 자막과 같은 모양(투명 배경·흰 글자·검은 테두리)으로 뜸 ④ 대사와 시각이 맞음 ⑤ 크기·싱크 조절이 됨 ⑥ 다른 자막으로 바꾸고 다시 PGS로 오면 바로 켜짐(캐시) ⑦ 빌드한 exe로 영어 PGS 영화도 같음
+  - Spec review: 문맥 없는 subagent에게 이 계획 파일, PRD F5 절, `git diff {계획 시작 커밋}..`을 주고 빠진 것·요청 없이 더한 것·잘못 구현한 것을 받음
+
+## Self-review
+- PRD features missing: none (F5 그림 자막, §2.3 컨테이너 안 VobSub 지원 안 함, §2.6 라이선스, §4 Python 3.13·OCR, §5 모델 동봉, 보안 정책 OCR 줄·모델 출처)
+- Acceptance criteria not turned into tests: F5-12 → TV 화면 모양·실제 대사 정확도는 TV와 실제 영화가 필요해 실기기
+- Order dependencies: 2 after 1, 3 after 2, 4 after 3, 5 after 4, 6 after 5, 7 after 6
+- 위험: 자가검사 시간(진짜 모델 로드 약 1~2초 예상, 3번에서 실측), pgsrip `--no-deps` 설치 뒤 pgsrip이 실제로 import하는 모듈 누락(2번에서 import 시험으로 확인), 빌드에 onnxruntime DLL 누락(7번)

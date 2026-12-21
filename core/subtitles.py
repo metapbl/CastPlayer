@@ -33,7 +33,9 @@ _CACHE_VERSION = 1
 VTT_MIME = "text/vtt"
 SUB_OFF = "off"                      # PlaylistItem.subtitle_key: 자막 끔
 SUB_EXTS = (".srt", ".smi", ".sami", ".ass", ".ssa", ".vtt")
+IMAGE_SUB_EXTS = (".sup", ".idx")    # 외부 그림 자막, .idx는 같은 이름 .sub와 짝 (D149)
 TEXT_SUB_CODECS = {"subrip", "ass", "ssa", "mov_text", "webvtt", "text"}
+OCR_CODECS = {"hdmv_pgs_subtitle"}   # ffmpeg로 .sup으로 꺼낼 수 있는 내장 그림 자막만 (D150)
 SCALE_MIN, SCALE_MAX = 0.5, 2.0
 LAST_CUE_LEN = 5.0                   # SMI 마지막 자막의 끝 시각이 없을 때 표시 시간(초)
 ProgressFn = Callable[[int], None]
@@ -56,6 +58,8 @@ class SubtitleError(RuntimeError):
 
 PENDING = N_("추출 중")       # 뒤에서 추출 중인 내장 자막 (D109)
 STOPPED = N_("추출 중단")     # 뒤에서 추출하다 정지 등으로 멈춤 (D110)
+OCR_TODO = N_("변환 전")      # 고르면 OCR로 바꾸는 그림 자막 (D147)
+OCR_NOLANG = N_("이 언어는 변환 못 함")   # 동봉 모델로 못 읽는 언어 (D154)
 
 
 def norm_lang(code: str | None) -> str:
@@ -87,6 +91,12 @@ class SubtitleTrack:
     note: str = ""               # N_ 키: 지원 안 함 / 읽기 실패 / 추출 실패 / 비어 있음
     codec: str = ""              # 내장 자막 형식 (subrip, hdmv_pgs_subtitle …), 화면 표기용
     stream_title: str = ""       # 파일에 적힌 트랙 제목 (풍선 도움말, D096)
+    image: bool = False          # OCR로 바꾸는 그림 자막 (D146)
+
+    @property
+    def selectable(self) -> bool:
+        """송출할 수 있거나, 고르면 변환을 시작하는 그림 자막 (D147)."""
+        return self.supported or self.note == OCR_TODO
 
     @property
     def title(self) -> str:
@@ -316,7 +326,7 @@ def find_external(video: Path) -> list[Path]:
     except OSError:
         return []
     out = [p for p in entries
-           if p.suffix.lower() in SUB_EXTS and p.is_file()
+           if p.suffix.lower() in SUB_EXTS + IMAGE_SUB_EXTS and p.is_file()
            and (p.stem.lower() == stem or p.stem.lower().startswith(stem + "."))]
     return sorted(out, key=lambda p: p.name.lower())
 
@@ -335,6 +345,11 @@ def _external_tracks(video: Path) -> list[SubtitleTrack]:
     tracks: list[SubtitleTrack] = []
     for path in find_external(video):
         ext, flang = path.suffix.lower(), _file_lang(video, path)
+        if ext in IMAGE_SUB_EXTS:
+            note = N_("읽기 실패") if ext == ".idx" and not path.with_suffix(".sub").is_file() else _ocr_note(flang)
+            tracks.append(SubtitleTrack(f"ext:{path.name}", path.name, flang, False,
+                                        external=True, note=note, image=True))
+            continue
         try:
             text = read_text(path)
             if ext in (".smi", ".sami"):
@@ -361,9 +376,9 @@ def _external_tracks(video: Path) -> list[SubtitleTrack]:
 
 
 # ================= 내장 자막 =================
-def _cache_file(path: Path) -> Path:
+def _cache_file(path: Path, kind: str = "") -> Path:
     st = path.stat()
-    key = f"{_CACHE_VERSION}|{path.resolve()}|{st.st_size}|{st.st_mtime_ns}"
+    key = f"{_CACHE_VERSION}|{path.resolve()}|{st.st_size}|{st.st_mtime_ns}" + (f"|{kind}" if kind else "")
     return cache_dir() / "subtitles" / (hashlib.sha1(key.encode("utf-8")).hexdigest() + ".json")
 
 
@@ -430,6 +445,16 @@ def _read_cache(cf: Path) -> dict[int, list[Cue]]:
         return {}
 
 
+def _write_cache(cf: Path, cached: dict[int, list[Cue]]) -> None:
+    try:
+        cf.parent.mkdir(parents=True, exist_ok=True)
+        cf.write_text(json.dumps({str(k): [[c.start, c.end, c.text] for c in v]
+                                  for k, v in cached.items()}, ensure_ascii=False),
+                      encoding="utf-8")
+    except OSError:
+        _LOGGER.warning("자막 캐시 저장 실패", exc_info=True)
+
+
 def cached_embedded(info: MediaInfo, streams: list[SubtitleStream]) -> dict[int, list[Cue]] | None:
     """캐시에 모든 트랙이 있으면 그 결과, 아니면 None (추출이 필요함)."""
     try:
@@ -472,14 +497,55 @@ def extract_embedded(info: MediaInfo, streams: list[SubtitleStream],
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-    try:
-        cf.write_text(json.dumps({str(k): [[c.start, c.end, c.text] for c in v]
-                                  for k, v in cached.items()}, ensure_ascii=False),
-                      encoding="utf-8")
-    except OSError:
-        _LOGGER.warning("자막 캐시 저장 실패", exc_info=True)
+    _write_cache(cf, cached)
     _LOGGER.info("내장 자막 추출: %s", ", ".join(f"#{k} {len(v)}개" for k, v in cached.items()))
     return cached
+
+
+# ================= 그림 자막 OCR =================
+def _ocr_note(lang: str) -> str:
+    from .ocr import can_read   # 순환 import: ocr이 이 모듈의 Cue를 씀
+    return OCR_TODO if can_read(lang) else OCR_NOLANG
+
+
+def _ocr_cache(info: MediaInfo, track: SubtitleTrack) -> tuple[Path, int]:
+    """(캐시 파일, 키). 내장은 영상 파일·스트림 번호, 외부는 그림 자막 파일 기준 (D155)."""
+    try:
+        if track.external:
+            return _cache_file(info.path.parent / track.label, "ocr"), 0
+        return _cache_file(info.path, "ocr"), int(track.key.removeprefix("emb:"))
+    except OSError as err:
+        raise SubtitleError(f"파일 정보 읽기 실패: {err}") from err   # 로그 전용
+
+
+def ocr_track(info: MediaInfo, track: SubtitleTrack, on_progress: ProgressFn | None = None) -> list[Cue]:
+    """그림 자막 트랙 → Cue (D146). 캐시가 있으면 그것(D155). 내장은 .sup으로 꺼내고(진행률 앞 절반) OCR."""
+    from . import ocr
+    cf, k = _ocr_cache(info, track)
+    cached = _read_cache(cf)
+    if k in cached:
+        return cached[k]
+    if track.external:
+        cues = ocr.convert(info.path.parent / track.label, track.language, on_progress)
+    else:
+        cf.parent.mkdir(parents=True, exist_ok=True)
+        sup = cf.with_suffix(".sup")
+        try:
+            size = info.path.stat().st_size
+        except OSError:
+            size = 0
+        half = (lambda p: on_progress(p // 2)) if on_progress else None
+        try:
+            _run_with_progress([str(ffmpeg_path()), "-hide_banner", "-nostdin", "-loglevel", "error",
+                                "-nostats", "-progress", "pipe:1", "-y", "-i", str(info.path),
+                                "-map", f"0:{k}", "-c:s", "copy", "-f", "sup", str(sup)],
+                               info.duration, half, size)
+            cues = ocr.convert(sup, track.language, (lambda p: on_progress(50 + p // 2)) if on_progress else None)
+        finally:
+            sup.unlink(missing_ok=True)
+    cached[k] = cues
+    _write_cache(cf, cached)
+    return cues
 
 
 # ================= 묶음 =================
@@ -500,12 +566,14 @@ class SubtitleSet:
         return self._by_id.get(track_id) if track_id else None
 
     def find(self, key: str | None) -> SubtitleTrack | None:
-        return next((t for t in self.tracks if t.supported and t.key == key), None)
+        return next((t for t in self.tracks if t.selectable and t.key == key), None)
 
     def auto_select(self, lang: str = "ko") -> SubtitleTrack | None:
-        """외부 그 언어 → 내장 그 언어 → 첫 외부 자막 → 끄기. lang은 화면 언어 (D111)."""
-        ok = self.supported
+        """외부 그 언어 → 내장 텍스트 그 언어 → 내장 그림 그 언어 → 첫 외부 자막 → 끄기.
+        lang은 화면 언어 (D111, D148)."""
+        ok = [t for t in self.tracks if t.selectable]
         for pred in (lambda t: t.external and t.language == lang,
+                     lambda t: not t.external and not t.image and t.language == lang,
                      lambda t: not t.external and t.language == lang,
                      lambda t: t.external):
             found = next((t for t in ok if pred(t)), None)
@@ -562,13 +630,24 @@ def load_subtitles(info: MediaInfo, on_progress: ProgressFn | None = None,
         if s.title:
             label += f" '{s.title}'"
         lang, key = norm_lang(s.language), f"emb:{s.index}"
-        note = (N_("지원 안 함") if s.codec not in TEXT_SUB_CODECS
+        note = (_ocr_note(lang) if s.codec in OCR_CODECS
+                else N_("지원 안 함") if s.codec not in TEXT_SUB_CODECS
                 else PENDING if pending
                 else N_("추출 실패") if s.index not in cues_by_index
                 else N_("비어 있음") if not cues_by_index[s.index] else "")
         tracks.append(SubtitleTrack(key, label, lang, not note,
                                     () if note else tuple(cues_by_index[s.index]),
-                                    note=note, codec=s.codec, stream_title=s.title))
+                                    note=note, codec=s.codec, stream_title=s.title,
+                                    image=s.codec in OCR_CODECS))
+    for t in tracks:                       # 이미 변환한 그림 자막은 바로 송출 (D155)
+        if t.note == OCR_TODO:
+            try:
+                cf, k = _ocr_cache(info, t)
+            except SubtitleError:
+                continue
+            cues = _read_cache(cf).get(k)
+            if cues:
+                t.supported, t.cues, t.note = True, tuple(cues), ""
     next_id = 1
     for t in tracks:
         if t.supported:

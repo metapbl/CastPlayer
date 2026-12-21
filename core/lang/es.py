@@ -389,6 +389,8 @@ STRINGS: dict[str, str] = {
     '음성 변경을 취소했습니다.': 'Se canceló el cambio de audio.',
     '추출 중': 'Extrayendo',
     '추출 중단': 'Extracción detenida',
+    '변환 전': 'Sin convertir',
+    '이 언어는 변환 못 함': 'No se puede convertir este idioma',
     '추출 중 {n}%': 'Extrayendo {n}%',
     '내장 자막을 준비했습니다.': 'Los subtítulos incrustados están listos.',
     '불러오는 중': 'Cargando',

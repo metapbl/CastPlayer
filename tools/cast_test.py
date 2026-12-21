@@ -1904,12 +1904,12 @@ def _media_cases(check: Callable[[str, bool, str], None]) -> None:
     ctrl.subs = SubtitleSet([
         SubtitleTrack("ext:selftest.srt", "selftest.srt", "ko", True, (Cue(1.0, 2.0, "시험"),),
                       track_id=1, external=True),
-        SubtitleTrack("emb:3", "#1 PGS", "ko", False, note="지원 안 함")])
+        SubtitleTrack("emb:3", "#1 VobSub", "ko", False, note="지원 안 함")])
     ctrl._sub_id = 1   # pylint: disable=protected-access
     w._fill_tracks()   # pylint: disable=protected-access
     w._update_ui()     # pylint: disable=protected-access
     model = w.sub_combo.model()
-    check("F5-2 이미지 자막(PGS) → 목록에 회색 \"지원 안 함\"",
+    check("F5-2 내장 VobSub(그림 자막) → 목록에 회색 \"지원 안 함\" (D150)",
           w.sub_combo.count() == 3 and not model.item(2).isEnabled() and model.item(1).isEnabled()
           and "지원 안 함" in w.sub_combo.itemText(2),
           f"{[w.sub_combo.itemText(i) for i in range(w.sub_combo.count())]}")
@@ -2402,7 +2402,7 @@ def _lang_cases(check: Callable[[str, bool, str], None]) -> None:
         ctrl.subs = SubtitleSet([
             SubtitleTrack("ext:selftest.srt", "selftest.srt", "ko", True, (Cue(1.0, 2.0, "x"),),
                           track_id=1, external=True),
-            SubtitleTrack("emb:3", "#1 PGS", "ko", False, note="지원 안 함")])
+            SubtitleTrack("emb:3", "#1 VobSub", "ko", False, note="지원 안 함")])
         w._fill_tracks()   # pylint: disable=protected-access
         w._show_plan()     # pylint: disable=protected-access
         before = len(_hangul_texts(w))
@@ -2892,6 +2892,67 @@ def _ocr_cases(check: Callable[[str, bool, str], None]) -> None:
               f"{why}, 알림 {calls}")
     sec = time.monotonic() - t0
     check("그림 자막 OCR 시험 3초 이내 (D104)", sec <= 3.0, f"{sec:.1f}초")
+    _ocr_list_cases(check)
+
+
+def _ocr_list_cases(check: Callable[[str, bool, str], None]) -> None:
+    """그림 자막 목록·자동 선택·변환 캐시 (D148~D150, D154, D155). OCR은 가짜."""
+    import core.ocr as ocr_mod
+    import core.subtitles as subs_mod
+    from core.probe import SubtitleStream
+    v = VideoStream(0, "h264", "High", 41, 1920, 1080, "yuv420p", Fraction(24), "avc1")
+    with tempfile.TemporaryDirectory() as tmp:
+        video = Path(tmp) / "movie.mkv"
+        video.write_bytes(b"x")
+        Path(tmp, "movie.kor.sup").write_bytes(b"PG")
+        Path(tmp, "movie.eng.idx").write_text("# VobSub index file\n", encoding="utf-8")
+        Path(tmp, "movie.eng.sub").write_bytes(b"")
+        Path(tmp, "movie.idx").write_text("", encoding="utf-8")            # 짝 .sub 없음
+        st = lambda i, codec, lang: SubtitleStream(i, i - 2, codec, lang, "", False, False)  # noqa: E731
+        info = MediaInfo(video, "matroska,webm", 600.0, v, (), (
+            st(2, "hdmv_pgs_subtitle", "kor"), st(3, "dvd_subtitle", "kor"), st(4, "hdmv_pgs_subtitle", "tha")))
+        subs = subs_mod.load_subtitles(info)
+        got = {t.key: (t.selectable, t.note, t.language) for t in subs.tracks}
+        check("F5-2 내장 PGS는 고를 수 있음(변환 전), 내장 VobSub는 회색 \"지원 안 함\" (D146, D150)",
+              got.get("emb:2") == (True, "변환 전", "ko") and got.get("emb:3") == (False, "지원 안 함", "ko")
+              and not subs.cast_tracks("u"), f"{got}")
+        check("F5-11 영상 옆 .sup·.idx(+.sub)는 외부 그림 자막, 짝 .sub 없는 .idx는 \"읽기 실패\" (D149)",
+              got.get("ext:movie.kor.sup") == (True, "변환 전", "ko")
+              and got.get("ext:movie.eng.idx") == (True, "변환 전", "en")
+              and got.get("ext:movie.idx") == (False, "읽기 실패", "und"), f"{got}")
+        check("F5-10 모델 없는 언어(태국어) PGS는 회색 \"이 언어는 변환 못 함\" (D154)",
+              got.get("emb:4") == (False, "이 언어는 변환 못 함", "tha"), f"{got}")
+
+        calls: list[str] = []
+        saved = ocr_mod.convert
+        ocr_mod.convert = lambda path, lang, _p=None: calls.append(f"{path.name} {lang}") or [Cue(1.0, 2.0, "안녕")]
+        sup = next(t for t in subs.tracks if t.key == "ext:movie.kor.sup")
+        cache_file = subs_mod._cache_file(Path(tmp, "movie.kor.sup"), "ocr")
+        try:
+            first = subs_mod.ocr_track(info, sup)
+            again = subs_mod.ocr_track(info, sup)
+            after = subs_mod.load_subtitles(info).find("ext:movie.kor.sup")
+        finally:
+            ocr_mod.convert = saved
+            cache_file.unlink(missing_ok=True)
+        check("그림 자막 변환 결과는 캐시: 같은 트랙을 다시 고르면 다시 변환하지 않고, 다시 열면 바로 송출 가능 (D155)",
+              calls == ["movie.kor.sup ko"] and first == again == [Cue(1.0, 2.0, "안녕")]
+              and after is not None and after.supported and after.track_id > 0 and after.image,
+              f"변환 {calls}, 다시 연 트랙 {after}")
+
+    def t(key: str, lang: str, ext: bool = False, image: bool = False) -> SubtitleTrack:
+        return SubtitleTrack(key, key, lang, not image, () if image else (Cue(0.0, 1.0, "a"),), external=ext,
+                             image=image, note=subs_mod.OCR_TODO if image else "")
+    order = [
+        SubtitleSet([t("ext en", "en", ext=True), t("emb ko 그림", "ko", image=True), t("emb ko", "ko")]).auto_select("ko"),
+        SubtitleSet([t("ext en", "en", ext=True), t("emb ko 그림", "ko", image=True)]).auto_select("ko"),
+        SubtitleSet([t("ext ko 그림", "ko", ext=True, image=True), t("emb ko", "ko")]).auto_select("ko"),
+        SubtitleSet([t("ext en 그림", "en", ext=True, image=True), t("emb ko", "ko")]).auto_select("ja"),
+        SubtitleSet([t("emb ru 그림", "ru", image=True)]).auto_select("ja"),
+    ]
+    keys = [x.key if x else None for x in order]
+    check("F5-7 자동 선택: 외부 그 언어 → 내장 텍스트 그 언어 → 내장 그림 그 언어 → 첫 외부 → 끄기 (D148)",
+          keys == ["emb ko", "emb ko 그림", "ext ko 그림", "ext en 그림", None], f"{keys}")
 
 
 # ===================== 키프레임 목차 (F2-9, D098) =====================

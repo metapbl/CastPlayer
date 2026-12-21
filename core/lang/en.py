@@ -238,6 +238,8 @@ STRINGS: dict[str, str] = {
     '추출 중단': 'Extraction stopped',
     '변환 전': 'Not converted',
     '이 언어는 변환 못 함': 'Cannot convert this language',
+    '변환 중': 'Converting',
+    '변환 실패': 'Conversion failed',
     '추출 중 {n}%': 'Extracting {n}%',
     '내장 자막을 준비했습니다.': 'Embedded subtitles are ready.',
     '불러오는 중': 'Loading',
@@ -258,5 +260,6 @@ STRINGS: dict[str, str] = {
     '누르면 로그 폴더를 엽니다.': 'Click to open the log folder.',
     '내장 자막을 붙이려고 다시 불러옵니다.': 'Reloading to add embedded subtitles.',
     '자막 싱크를 반영하려고 다시 불러옵니다.': 'Reloading to apply subtitle sync.',
+    '변환한 그림 자막을 붙이려고 다시 불러옵니다.': 'Reloading to add converted image subtitles.',
     'TV에서 다른 앱을 쓰고 있습니다. ▶를 누르면 이어서 재생합니다.': 'Another app is in use on the TV. Press ▶ to continue playback.',
 }

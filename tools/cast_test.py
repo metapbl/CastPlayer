@@ -601,6 +601,9 @@ class _FakeSubs:
     def cast_tracks(self, _base: str) -> list[dict]:
         return [{"trackId": 1}]
 
+    def find(self, _key: str | None) -> None:
+        return None
+
     def delay(self, _tid: int) -> float:
         return self._d
 
@@ -2893,6 +2896,109 @@ def _ocr_cases(check: Callable[[str, bool, str], None]) -> None:
     sec = time.monotonic() - t0
     check("그림 자막 OCR 시험 3초 이내 (D104)", sec <= 3.0, f"{sec:.1f}초")
     _ocr_list_cases(check)
+    _ocr_job_cases(check)
+
+
+def _ocr_job_cases(check: Callable[[str, bool, str], None]) -> None:
+    """뒤에서 그림 자막 변환 _OcrJob (F5-8~F5-10, D147, D151). 내장 꺼내기는 진짜, 나머지는 가짜 OCR."""
+    import core.subtitles as subs_mod
+    from core.proc import LoadCancelled
+    from core.subtitles import SubtitleError
+    with tempfile.TemporaryDirectory() as tmp:
+        sup, mkv = Path(tmp) / "ko.sup", Path(tmp) / "pgs_ko.mkv"
+        _write_sup(sup, [(1000, 2500, _text_rows("안녕하세요"))])
+        # -copyts: 없으면 ffmpeg가 .sup 입력의 첫 시각(1초)을 0으로 당겨 넣음
+        subprocess.run([str(ffmpeg_path()), "-v", "error", "-y", "-copyts", "-f", "lavfi", "-i",
+                        "testsrc=size=160x90:rate=24:duration=3", "-i", str(sup), "-map", "0", "-map", "1",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-c:s", "copy",
+                        "-metadata:s:s:0", "language=kor", str(mkv)],
+                       check=True, capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        from core.probe import probe
+        info = probe(mkv)
+        track = subs_mod.load_subtitles(info).tracks[0]
+        cache = subs_mod._cache_file(mkv, "ocr")
+        try:
+            got = [(c.start, c.end, c.text) for c in subs_mod.ocr_track(info, track)]
+        finally:
+            cache.unlink(missing_ok=True)
+        check("내장 PGS를 ffmpeg로 .sup으로 꺼내 OCR → 파일 시작 기준 같은 시각 (D146)",
+              got == [(1.0, 2.5, "안녕하세요")], f"{got}")
+
+        gate, seen, fail = threading.Event(), [], [False]
+
+        def fake(_info, _track, on_progress=None):
+            try:
+                while not gate.wait(0.02):
+                    if on_progress:
+                        on_progress(30)
+            except LoadCancelled:
+                seen.append("취소")
+                raise
+            if fail[0]:
+                raise SubtitleError("시험 실패")   # 로그 전용
+            return [Cue(1.0, 2.0, "안녕")]
+
+        saved = player_mod.ocr_track
+        player_mod.ocr_track = fake
+        try:
+            def run(fail_it: bool = False):
+                gate.clear()
+                seen.clear()
+                fail[0] = fail_it
+                cm, why, notes = _FakeCM(), [], []
+                ctrl = PlaybackController(cm, _FakeServer(), None,
+                                          CastCallbacks(on_reload=why.append,
+                                                        on_subtitles=lambda s, p: notes.append((s, p))))
+                ctrl.load(PlaylistItem(mkv))
+                ctrl.play(0.0)
+                cm.pos = 12.0
+                return cm, ctrl, why, notes
+
+            def tracks(req) -> int:
+                return len((req.media_info or {}).get("tracks", []))
+
+            def note(ctrl) -> str:
+                return ctrl.subs.tracks[0].note if ctrl.subs else "?"
+
+            cm, ctrl, why, notes = run()
+            _until(lambda: bool(notes), 2.0)
+            running, key = note(ctrl), ctrl.item.subtitle_key if ctrl.item else None
+            gate.set()
+            _until(lambda: len(cm.loads) > 1, 3.0)
+            last = cm.loads[-1]
+            check("F5-8 화면 한국어 + 내장 PGS뿐 → 자동 선택, 재생 먼저(자막 없이), 목록 \"변환 중\"·진행 알림 (D147)",
+                  key == "emb:1" and running == "변환 중" and tracks(cm.loads[0]) == 0 and ("ocr", 30) in notes,
+                  f"고름 {key}, {running}, 첫 요청 트랙 {tracks(cm.loads[0])}, 알림 {notes[:3]}")
+            check("F5-8 변환이 끝나면 그 위치에서 다시 불러오기 1회, 그 자막이 켜짐, 이유 알림",
+                  len(cm.loads) == 2 and tracks(last) == 1 and last.active_track == 1 and _start(last) == 12.0
+                  and why == ["변환한 그림 자막을 붙이려고 다시 불러옵니다."], f"{_desc(cm)}, 알림 {why}")
+
+            cm, ctrl, why, _ = run()
+            ctrl.select_subtitle(0)
+            _until(lambda: bool(seen) and not any(th.name == "sub-ocr" for th in threading.enumerate()), 2.0)
+            alive = [th.name for th in threading.enumerate() if th.name == "sub-ocr"]
+            check("F5-9 변환 중 자막 끄기 → 변환 멈춤(스레드 끝남), 다시 불러오지 않음, 목록은 \"변환 전\"",
+                  seen == ["취소"] and not alive and len(cm.loads) == 1 and note(ctrl) == "변환 전",
+                  f"{seen}, 남은 스레드 {alive}, {_desc(cm)}, {note(ctrl)}")
+            ctrl.select_subtitle(1)
+            back = note(ctrl)
+            ctrl.stop()
+            _until(lambda: len(seen) > 1, 2.0)
+            check("F5-9 다시 고르면 변환 다시 시작, 정지하면 멈춤",
+                  back == "변환 중" and seen == ["취소", "취소"] and note(ctrl) == "변환 전",
+                  f"다시 고름 {back}, {seen}, 정지 뒤 {note(ctrl)}")
+
+            cm, ctrl, why, _ = run(fail_it=True)
+            gate.set()
+            _until(lambda: note(ctrl) != "변환 중", 2.0)
+            t0 = ctrl.subs.tracks[0] if ctrl.subs else None
+            check("F5-10 변환 실패 → 그 트랙만 회색 \"변환 실패\", 자막 끔, 재생은 그대로 (D151)",
+                  t0 is not None and t0.note == "변환 실패" and not t0.selectable
+                  and ctrl.item is not None and ctrl.item.subtitle_key == "off" and len(cm.loads) == 1 and ctrl.active,
+                  f"{t0 and t0.note}, {ctrl.item and ctrl.item.subtitle_key}, {_desc(cm)}")
+        finally:
+            player_mod.ocr_track = saved
+            gate.set()
 
 
 def _ocr_list_cases(check: Callable[[str, bool, str], None]) -> None:

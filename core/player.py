@@ -29,15 +29,17 @@ from .planner import Mode, Plan, PlanError, make_plan
 from .playlist import PlaylistItem
 from .probe import MediaInfo, SubtitleStream, probe
 from .proc import LoadCancelled
-from .subtitles import (PENDING, STOPPED, SUB_OFF, TEXT_SUB_CODECS, Cue, SubtitleError,
-                        SubtitleSet, SubtitleTrack, cached_embedded, clamp_scale,
-                        extract_embedded, load_subtitles, text_style)
+from .subtitles import (OCR_FAILED, OCR_RUNNING, OCR_TODO, PENDING, STOPPED, SUB_OFF,
+                        TEXT_SUB_CODECS, Cue, SubtitleError, SubtitleSet, SubtitleTrack,
+                        cached_embedded, clamp_scale, extract_embedded, load_subtitles,
+                        ocr_track, text_style)
 
 _LOGGER = logging.getLogger(__name__)
 ProgressFn = Callable[[str, int], None]   # (단계 이름, 퍼센트)
 _RELOAD_WHY = {   # 로그 이유 → 화면 알림 (D121)
     "자막 추가": N_("내장 자막을 붙이려고 다시 불러옵니다."),   # 로그 전용 키
     "자막 싱크 반영": N_("자막 싱크를 반영하려고 다시 불러옵니다."),   # 로그 전용 키
+    "그림 자막 변환": N_("변환한 그림 자막을 붙이려고 다시 불러옵니다."),   # 로그 전용 키
 }
 SUB_WAIT = 3.0   # 캐시 없는 내장 자막 추출을 기다리는 시간, 넘으면 재생부터 (D108)
 
@@ -91,6 +93,39 @@ class _SubJob:
             raise
 
 
+class _OcrJob:
+    """그림 자막 1개를 뒤에서 변환하는 스레드 (D147). cancel()이면 다음 진행 알림 자리에서 멈춘다."""
+
+    def __init__(self, info: MediaInfo, track: SubtitleTrack,
+                 on_pct: Callable[[_OcrJob, int], None], on_done: Callable[[_OcrJob], None]) -> None:
+        self.key, self.pct = track.key, 0
+        self.cues: list[Cue] | None = None            # None이면 실패
+        self._cancel = threading.Event()
+        self._on_pct, self._on_done = on_pct, on_done
+        threading.Thread(target=self._run, args=(info, track), name="sub-ocr", daemon=True).start()
+
+    def cancel(self) -> None:
+        self._cancel.set()
+
+    def _progress(self, pct: int) -> None:
+        if self._cancel.is_set():
+            raise LoadCancelled()
+        self.pct = pct
+        self._on_pct(self, pct)
+
+    def _run(self, info: MediaInfo, track: SubtitleTrack) -> None:
+        try:
+            self.cues = ocr_track(info, track, self._progress)
+        except LoadCancelled:
+            _LOGGER.info("그림 자막 변환 중단: %s", track.label)
+            return
+        except Exception as err:  # pylint: disable=broad-except  # 신뢰하지 않는 입력·OCR 엔진 오류: 그 트랙만 실패 (D151)
+            _LOGGER.warning("그림 자막 변환 실패: %s (%s)", track.label, err,
+                            exc_info=not isinstance(err, SubtitleError))
+        if not self._cancel.is_set():
+            self._on_done(self)
+
+
 def _stage(fn: ProgressFn | None, name: str) -> Callable[[int], None] | None:
     """(단계, %) 콜백 → keyframes/subtitles용 (%) 콜백."""
     if fn is None:
@@ -116,6 +151,7 @@ class PlaybackController:
         self.subtitle_scale = clamp_scale(subtitle_scale)
         self._sub_id: int | None = None                 # 켜진 자막 trackId (None=끔)
         self._sub_job: _SubJob | None = None            # 뒤에서 추출 중인 내장 자막 (D107)
+        self._ocr_job: _OcrJob | None = None            # 뒤에서 변환 중인 그림 자막 (D147)
         self._sub_auto = False                          # 자막을 자동 선택에 맡김 (사용자가 안 고름)
         self._cast_ids: set[int] = set()                # 마지막 재생 요청에 넣은 자막 trackId
         self._delay_timer: threading.Timer | None = None   # 싱크 변경 후 다시 불러오기 대기
@@ -190,6 +226,7 @@ class PlaybackController:
             assert subs is not None                           # 위 세 갈래 중 하나
             if self._sub_job:
                 self._sub_job.cancel()                        # 이전 파일의 추출 (D110)
+            self._cancel_ocr()                                # 이전 파일의 변환
             self._sub_job, self._sub_auto = job, item.subtitle_key is None
             if item.subtitle_key is None:
                 sub = subs.auto_select(_sub_lang())
@@ -201,8 +238,9 @@ class PlaybackController:
             self.item, self.info, self.plan = item, info, plan
             self.timeline, self.encoder = timeline, encoder
             self.subs = subs
-            self._sub_id = sub.track_id if sub else None
+            self._sub_id = sub.track_id if sub and sub.supported else None
             item.subtitle_key = sub.key if sub else SUB_OFF
+            self._follow_ocr(sub)
         return info
 
     def _prepare(self, info: MediaInfo, plan: Plan, timeline: Timeline | None,
@@ -290,6 +328,8 @@ class PlaybackController:
     def _restart_subs(self) -> None:
         """정지로 멈춘 내장 자막 추출을 재생 요청 뒤에 처음부터 다시 (D116)."""
         with self._lock:
+            if self.subs and self.item:                   # 정지로 멈춘 그림 자막 변환도 다시
+                self._follow_ocr(self.subs.find(self.item.subtitle_key))
             stopped = [t for t in self.subs.tracks if t.note == STOPPED] if self.subs else []
             if self._sub_job or not stopped or not self.info:
                 return
@@ -350,11 +390,12 @@ class PlaybackController:
                 if not 1 <= number <= len(self.subs.tracks):
                     raise PlanError(tr("자막 #{n}이 없습니다.", n=number))
                 track = self.subs.tracks[number - 1]
-                if not track.supported:
+                if not track.selectable:
                     raise PlanError(tr("자막 #{n}은 고를 수 없습니다 ({why}).", n=number, why=tr(track.note)))
-            self._sub_id = track.track_id if track else None
+            self._sub_id = track.track_id if track and track.supported else None   # 변환 중이면 끝날 때까지 끔
             self.item.subtitle_key = track.key if track else SUB_OFF
             self._sub_auto = False
+            self._follow_ocr(track)
             if self.active and self._sub_id and self._sub_id not in self._cast_ids:
                 self._reload_for_subtitle(why="자막 추가")    # 로그 전용 (뒤에서 추출한 트랙, D112)
             elif self.active:
@@ -455,13 +496,15 @@ class PlaybackController:
         """정지·새 파일·사용자 연결 해제·종료·재연결 포기 (D110). 끊긴 동안은 부르지 않는다."""
         with self._lock:
             job, self._sub_job = self._sub_job, None
-            if job is None:
-                return
-            job.cancel()
-            for t in self.subs.tracks if self.subs else ():
-                if t.note == PENDING:
-                    t.note = STOPPED
-        self._notify_subs("stopped", 0)
+            ocr = self._ocr_job is not None
+            self._cancel_ocr()
+            if job:
+                job.cancel()
+                for t in self.subs.tracks if self.subs else ():
+                    if t.note == PENDING:
+                        t.note = STOPPED
+        if job or ocr:
+            self._notify_subs("stopped", 0)
 
     def _sub_pct(self, job: _SubJob, pct: int) -> None:
         if job is self._sub_job:
@@ -475,15 +518,76 @@ class PlaybackController:
             self._sub_job = None
             new = load_subtitles(self.info, embedded=job.result)
             new.copy_delays(self.subs)
+            for t in new.tracks:                      # 새 묶음에서도 하던 변환은 "변환 중"
+                if self._ocr_job and t.key == self._ocr_job.key and t.note == OCR_TODO:
+                    t.note = OCR_RUNNING
             self.subs = new
             pick = new.auto_select(_sub_lang()) if self._sub_auto else None
-            reload = pick is not None and not pick.external
-            if pick is not None and reload:
-                self._sub_id, self.item.subtitle_key = pick.track_id, pick.key
+            reload = pick is not None and not pick.external and pick.supported
+            if pick is not None and not pick.external:
+                self._sub_id = pick.track_id if pick.supported else None
+                self.item.subtitle_key = pick.key
+                self._follow_ocr(pick)                # 텍스트 자막이 이기면 그림 자막 변환은 멈춤 (D148)
             _LOGGER.info("내장 자막 준비 완료%s", ": 자동 선택 → 다시 불러옴" if reload else "")
         self._notify_subs("ready", 100)
         if reload:
             self._reload_for_subtitle(why="자막 추가")   # 로그 전용
+
+    # ---- 그림 자막 뒤에서 변환 (D147, D151) ----
+    @property
+    def ocr_progress(self) -> int:
+        job = self._ocr_job
+        return job.pct if job else 0
+
+    def _follow_ocr(self, track: SubtitleTrack | None) -> None:
+        """잠금 안. 고른 트랙이 변환 전 그림 자막이면 뒤에서 변환, 다른 것을 고르면 하던 변환을 멈춤 (F5-9)."""
+        job = self._ocr_job
+        if job and (track is None or track.key != job.key):
+            self._cancel_ocr()
+        if track and track.note == OCR_TODO and self._ocr_job is None and self.info:
+            track.note = OCR_RUNNING
+            self._ocr_job = _OcrJob(self.info, track, self._ocr_pct, self._ocr_done)
+            _LOGGER.info("그림 자막 변환 시작: %s", track.label)
+
+    def _cancel_ocr(self) -> None:
+        """잠금 안. 하던 변환을 멈추고 목록은 "변환 전"으로."""
+        job, self._ocr_job = self._ocr_job, None
+        if job is None:
+            return
+        job.cancel()
+        for t in self.subs.tracks if self.subs else ():
+            if t.key == job.key and t.note == OCR_RUNNING:
+                t.note = OCR_TODO
+
+    def _ocr_pct(self, job: _OcrJob, pct: int) -> None:
+        if job is self._ocr_job:
+            self._notify_subs("ocr", pct)
+
+    def _ocr_done(self, job: _OcrJob) -> None:
+        """변환 스레드에서. 성공하면 새 묶음으로 바꾸고 그 자막이 켜져 있으면 다시 불러옴, 실패면 그 트랙만 회색."""
+        with self._lock:
+            if job is not self._ocr_job or not (self.info and self.item and self.subs):
+                return
+            self._ocr_job = None
+            selected = self.item.subtitle_key == job.key
+            track = None
+            if job.cues is None:
+                for t in self.subs.tracks:
+                    if t.key == job.key:
+                        t.note = OCR_FAILED
+                if selected:
+                    self.item.subtitle_key = SUB_OFF
+            else:
+                self.subs = self.subs.with_cues(job.key, job.cues)
+                track = self.subs.find(job.key)
+                if selected and track:
+                    self._sub_id = track.track_id
+            reload = selected and track is not None
+            _LOGGER.info("그림 자막 변환 %s%s", "실패" if job.cues is None else f"완료: {len(job.cues)}개",
+                         ", 켜져 있어 다시 불러옴" if reload else "")
+        self._notify_subs("ocr_done", 100)
+        if reload:
+            self._reload_for_subtitle(why="그림 자막 변환")   # 로그 전용
 
     def _notify_subs(self, state: str, pct: int) -> None:
         if self._cb.on_subtitles:

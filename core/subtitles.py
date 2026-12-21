@@ -19,7 +19,7 @@ import shutil
 import subprocess
 import threading
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable
 
@@ -60,6 +60,8 @@ PENDING = N_("추출 중")       # 뒤에서 추출 중인 내장 자막 (D109)
 STOPPED = N_("추출 중단")     # 뒤에서 추출하다 정지 등으로 멈춤 (D110)
 OCR_TODO = N_("변환 전")      # 고르면 OCR로 바꾸는 그림 자막 (D147)
 OCR_NOLANG = N_("이 언어는 변환 못 함")   # 동봉 모델로 못 읽는 언어 (D154)
+OCR_RUNNING = N_("변환 중")   # 뒤에서 변환 중 (D147)
+OCR_FAILED = N_("변환 실패")  # 예외·글자 0개 (D151)
 
 
 def norm_lang(code: str | None) -> str:
@@ -96,7 +98,7 @@ class SubtitleTrack:
     @property
     def selectable(self) -> bool:
         """송출할 수 있거나, 고르면 변환을 시작하는 그림 자막 (D147)."""
-        return self.supported or self.note == OCR_TODO
+        return self.supported or self.note in (OCR_TODO, OCR_RUNNING)
 
     @property
     def title(self) -> str:
@@ -587,6 +589,14 @@ class SubtitleSet:
                 return found
         return None
 
+    def with_cues(self, key: str, cues: list[Cue]) -> SubtitleSet:
+        """그림 자막을 변환한 뒤의 새 묶음: 다른 트랙 상태는 그대로, trackId는 다시 매김, 싱크값 옮김."""
+        tracks = [replace(t, supported=True, cues=tuple(cues), note="") if t.key == key else replace(t)
+                  for t in self.tracks]
+        new = SubtitleSet(_number(tracks))
+        new.copy_delays(self)
+        return new
+
     def delay(self, track_id: int) -> float:
         with self._lock:
             return self._delay.get(track_id, 0.0)
@@ -654,9 +664,13 @@ def load_subtitles(info: MediaInfo, on_progress: ProgressFn | None = None,
             cues = _read_cache(cf).get(k)
             if cues:
                 t.supported, t.cues, t.note = True, tuple(cues), ""
+    return SubtitleSet(_number(tracks))
+
+
+def _number(tracks: list[SubtitleTrack]) -> list[SubtitleTrack]:
+    """송출할 트랙에 Cast trackId를 1부터 매김."""
     next_id = 1
     for t in tracks:
-        if t.supported:
-            t.track_id = next_id
-            next_id += 1
-    return SubtitleSet(tracks)
+        t.track_id = next_id if t.supported else 0
+        next_id += t.supported
+    return tracks

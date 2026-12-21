@@ -605,3 +605,16 @@ A: "Approve"
 Q: O109 리모컨 탐색을 위치 점프로 감지해 로그할지, 미해결 목록 정리할지
 A: "1안 2안 진행"
 → D144(O109 해결), D145(미해결 3건 닫기)
+
+### Q122 · 2026-12-21 · PRD 변경 · [U]
+Q: 그림 자막(PGS·VobSub)을 OCR로 SRT로 바꾸는 방식 — 어느 엔진으로?
+측정 (시제품, 프로젝트 코드 밖, Python 3.13 임시 venv. 정답은 무작위 표본 그림을 보고 적음):
+- 한국어 PGS 영화 1편 988줄, 표본 25줄. 글자 오류 / 띄어쓰기 포함 / 전체에서 깨진 글자 든 줄 / 시간
+  - RapidOCR(pgsrip 0.4.0, PP-OCR 한국어 모델): 6.7% / 7.2% / 0.3% / 41초 — 기울임 글씨를 유일하게 읽음. 말줄임표를 거의 버림(988줄 중 3줄만 남음)
+  - Tesseract 5.4(tessdata_best kor): 7.3% / 33.5% / 7.1% / 60초 — 681줄을 음절마다 띄움, 기울임은 깨짐
+  - Subtitle Edit seconv 5.5.0(Tesseract kor): 9.6% / 8.2% / 9.0% / 164초 — 비슷한 글자 오인(재밌→새밌 등), 기울임 깨짐
+  - Windows 내장 OCR(ko): 11.8% / 12.5% / 12.4% / 8초 — 기울임 깨짐, 24줄 못 읽음
+- 영어 PGS 1,043줄·VobSub 1,316줄, 표본 각 12줄: Tesseract·RapidOCR 오류 0%(기울임 포함, 시간 9~22초 대 32~36초), seconv 0.3~1.4%·3~4분
+- 대가: onnxruntime에 Python 3.15 휠 없음(3.13 필요), 추가 크기 onnxruntime 52MB + rapidocr 32MB + 모델 33MB, pgsrip가 끌어오는 opencv 126MB. mkv 안 VobSub는 ffmpeg로 못 꺼냄(MKVToolNix 또는 직접 추출 필요), PGS는 ffmpeg `-c copy .sup`로 됨
+A: "RapidOCR로 진행" (Python 버전은 내려도 됨, 실제 품질이 중요)
+→ O131 (PRD 변경 대기)

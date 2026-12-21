@@ -2127,7 +2127,7 @@ def _start_widths() -> subprocess.Popen[str]:
     """_notice_widths를 실제 Windows 글꼴로 따로 띄움. 자가검사 시작 때 띄워 다른 시험과 겹쳐 돈다."""
     return subprocess.Popen([sys.executable, "-c", "from tools.cast_test import _notice_widths; _notice_widths()"],
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
-                            env={**os.environ, "QT_QPA_PLATFORM": "windows"},
+                            env={**os.environ, "QT_QPA_PLATFORM": "windows", "PYTHONIOENCODING": "utf-8"},   # 3.13 파이프 기본은 cp949 (D152)
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 

@@ -8,7 +8,7 @@ Structure:
 - `core/player.py` — `_OcrJob`(내장 자막 `_SubJob`과 같은 모양): 고르거나 자동 선택되면 시작, 다른 자막·정지·새 파일이면 취소, 끝나면 새 묶음으로 바꾸고 그 트랙이 켜져 있으면 다시 불러오기(D112)
 - `ui/tracks.py`·`ui/dialogs.py`·`core/lang/*.py` — 목록 표기, 도움말 지원 형식 칩, 새 문장 5개 사전
 - `requirements.txt`·`requirements.lock.txt`·`CastPlayer.spec`·`THIRD_PARTY_NOTICES.md`·`README*.md`·`.gitignore`(`models/`)
-Global constraints: core는 Qt를 import하지 않는다(D003). 자막 문장은 `tr()`와 5개 사전을 같은 커밋에서(D084). README를 바꾸면 6개 언어를 같은 커밋에서(D086). 테스트는 `tools/cast_test.py`에만(D031). 자가검사 20초 이내(D104). 영화 자막 데이터·실제 파일 이름을 저장소에 넣지 않는다(D041). 실행 중 네트워크 접근 없음(D154). `pip install`은 실행 전 확인(D048).
+Global constraints: core는 Qt를 import하지 않는다(D003). 자막 문장은 `tr()`와 5개 사전을 같은 커밋에서(D084). README를 바꾸면 6개 언어를 같은 커밋에서(D086). 테스트는 `tools/cast_test.py`에만(D031). 자가검사 25초 이내(D157, 원래 D104의 20초). 영화 자막 데이터·실제 파일 이름을 저장소에 넣지 않는다(D041). 실행 중 네트워크 접근 없음(D154). `pip install`은 실행 전 확인(D048).
 Test seam: `PlaybackController.load()`·`select_subtitle()`·`stop()`과 `SubtitleSet.tracks`/`auto_select()` (가짜 cast + 가짜 OCR 엔진). 진짜 모델은 `core.ocr`의 공개 함수에 합성 그림으로.
 
 ## Tasks
@@ -18,7 +18,7 @@ Test seam: `PlaybackController.load()`·`select_subtitle()`·`stop()`과 `Subtit
   - Check: `pip list`에 `opencv-python`(headless 아닌 것) 없음, `python -m core.ocr --fetch` 뒤 `models/`에 3개 파일·SHA256 출력, `pip-audit -r requirements.lock.txt` 알려진 취약점 0 — 2026-12-21 opencv는 headless 5.1.0.95 하나(`pip check`는 pgsrip의 opencv-python 요구를 경고, 의도한 것), `--fetch`로 PP-OCRv6 small 21.2MB·korean 13.5MB·cyrillic 8.1MB(SHA256 출력), 내려받기 끈 상태로 en·ko·ru·es·ja·zh 읽음·th 못 읽음. pgsrip은 import 때 패키지 전체를 불러서 click·cleanit 등도 필요. lock은 `--no-deps` 설치용(머리 줄 영어: pip-audit가 cp949로 읽음), 기존 filelock 4.2.6 취약점 → 4.3.0으로 올림, `pip-audit --no-deps` 0건. AGENTS·보안 정책의 pip-audit 명령에 `--no-deps`. 자가검사 160/160·18.4초
 - [x] 3. `core/ocr.py` 변환 함수: `.sup`/`.idx` 경로 + 언어 → `Cue` 목록, `on_progress(pct)`가 예외를 던지면 즉시 멈춤, 스레드 수 = 코어 절반(최소 1), 모델 없는 언어는 `OcrUnsupported`, 해석 실패·글자 0개는 `SubtitleError`. 결과 글자는 기존 자막처럼 이스케이프(보안 정책 §4) (D146, D151, D154, D156) (after: 2)
   - 먼저 실패하는 시험: `tools/cast_test.py`에 최소 PGS 작성기(합성 그림 → `.sup`)를 두고, Qt로 그린 "안녕하세요"·"Hello"(기울임 1개 포함) 3장을 `.sup`으로 만들어 진짜 모델로 읽음 → 같은 글자·시각. 태국어 언어 코드 → `OcrUnsupported`. 깨진 `.sup` → `SubtitleError`. 진행 콜백이 예외를 던지면 그 자리에서 멈춤
-  - Check: `--selftest` 통과, 이 시험들 합쳐 3초 이내 — 2026-12-21 166/166, OCR 시험 6개 1.8초(모델 로드 포함). 합성 PGS는 cast_test의 `_write_sup`(흰 글자 1색 + 투명). offscreen Qt는 시스템 글꼴이 없어 한글이 네모로 그려짐 → `malgun.ttf`를 직접 등록. 깨진 `.sup`은 해석 예외 없이 그림 0개 → "글자를 읽지 못함"으로 같은 SubtitleError. **전체 자가검사 20.4~20.5초로 기준 20초(D104)를 넘음 → 사용자 결정 대기**
+  - Check: `--selftest` 통과, 이 시험들 합쳐 3초 이내 — 2026-12-21 166/166, OCR 시험 6개 1.8초(모델 로드 포함). 합성 PGS는 cast_test의 `_write_sup`(흰 글자 1색 + 투명). offscreen Qt는 시스템 글꼴이 없어 한글이 네모로 그려짐 → `malgun.ttf`를 직접 등록. 깨진 `.sup`은 해석 예외 없이 그림 0개 → "글자를 읽지 못함"으로 같은 SubtitleError. 전체 자가검사 20.4~20.5초 → 기준을 25초로 올림(D157, Q127)
 - [ ] 4. 자막 목록: 내장 PGS는 고를 수 있는 그림 트랙(변환 전), 내장 VobSub·DVB·xsub는 회색 "지원 안 함", 외부 `.sup`·`.idx`(+같은 이름 `.sub`)를 외부 그림 트랙으로, 모델 없는 언어는 회색 "이 언어는 변환 못 함". 자동 선택: 외부 그 언어 → 내장 텍스트 그 언어 → 내장 그림 그 언어 → 첫 외부 → 끄기. 변환 결과 캐시는 `cache/subtitles`에 (D148, D149, D150, D154, D155) (after: 3)
   - 먼저 실패하는 시험: F5-2(고침), F5-11, F5-10의 "이 언어는 변환 못 함" 절반, F5-7 순서에 그림 자막 끼움. 캐시가 있으면 다시 변환하지 않음(가짜 엔진 호출 0회)
   - Check: `--selftest` 통과
@@ -31,7 +31,7 @@ Test seam: `PlaybackController.load()`·`select_subtitle()`·`stop()`과 `Subtit
 - [ ] 7. 배포 준비: `CastPlayer.spec`에 `models/`·onnxruntime 넣기, `THIRD_PARTY_NOTICES.md`(pgsrip·onnxruntime MIT, RapidOCR·opencv·PP-OCR 모델 Apache-2.0, 모델 파일 이름·SHA256), README 6개 언어(지원 형식, 한계: 말줄임표 누락·컨테이너 안 VobSub 미지원·변환 시간, 개발자 설치 명령) (D146, D151, D153, D154) (after: 6)
   - Check: 빌드(실행 전 확인) → `dist\CastPlayer`에 모델 3개·onnxruntime DLL 있음, 시험 흔적(`bin`·`logs`·`cache`·`config.json`) 없음, 빌드 exe에서 OCR이 도는지는 8번 실기기 ⑦에서 빌드본으로 확인, zip 크기 기록. README 6개 언어가 같은 절 구성(readme.md §6)
 - [ ] 8. Acceptance — PRD F5 인수 기준 전체와 성공 기준
-  - Check: 전체 시험 `.venv\Scripts\python -m tools.cast_test --selftest --log` 통과·20초 이내 | Device: F5-12 — 한국어 PGS 영화를 GUI로 열어(로그 기록 켬) ① 목록에서 PGS가 고를 수 있게 보임 ② 자동 선택되고 "변환 중 n%"가 오름 ③ 약 1분 안에 TV에 자막이 텍스트 자막과 같은 모양(투명 배경·흰 글자·검은 테두리)으로 뜸 ④ 대사와 시각이 맞음 ⑤ 크기·싱크 조절이 됨 ⑥ 다른 자막으로 바꾸고 다시 PGS로 오면 바로 켜짐(캐시) ⑦ 빌드한 exe로 영어 PGS 영화도 같음
+  - Check: 전체 시험 `.venv\Scripts\python -m tools.cast_test --selftest --log` 통과·25초 이내 | Device: F5-12 — 한국어 PGS 영화를 GUI로 열어(로그 기록 켬) ① 목록에서 PGS가 고를 수 있게 보임 ② 자동 선택되고 "변환 중 n%"가 오름 ③ 약 1분 안에 TV에 자막이 텍스트 자막과 같은 모양(투명 배경·흰 글자·검은 테두리)으로 뜸 ④ 대사와 시각이 맞음 ⑤ 크기·싱크 조절이 됨 ⑥ 다른 자막으로 바꾸고 다시 PGS로 오면 바로 켜짐(캐시) ⑦ 빌드한 exe로 영어 PGS 영화도 같음
   - Spec review: 문맥 없는 subagent에게 이 계획 파일, PRD F5 절, `git diff {계획 시작 커밋}..`을 주고 빠진 것·요청 없이 더한 것·잘못 구현한 것을 받음
 
 ## Self-review

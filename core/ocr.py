@@ -6,17 +6,104 @@
 from __future__ import annotations
 
 import hashlib
+import logging
+import os
 import sys
+import threading
+from pathlib import Path
+from typing import Any, Callable
 
 from .paths import models_dir
+from .subtitles import Cue, SubtitleError, clean_markup
+
+_LOGGER = logging.getLogger(__name__)
 
 # 동봉하는 모델: 화면 언어 6개를 덮는 셋 (D154). 언어 코드는 pgsrip의 ISO 639-1
 FETCH_LANGS = ("en", "ko", "ru")   # PP-OCRv6 small(영·스페인·중·일), PP-OCRv5 korean, cyrillic
+_BUNDLED_V5 = {"korean", "cyrillic"}
+_CHUNK = 20                        # 진행 알림·취소 확인 간격 (그림 수)
+
+_engine_obj: Any = None
+_engine_lock = threading.Lock()    # 모델은 한 번만 불러 같이 씀. 변환은 한 번에 하나
 
 
-def _engine(download: bool):
+class OcrUnsupported(SubtitleError):
+    """동봉 모델로 읽을 수 없는 언어 (D154)."""
+
+
+def _engine(download: bool = False) -> Any:
     from pgsrip.engines.rapidocr import RapidOcrEngine
-    return RapidOcrEngine(model_dir=str(models_dir()), download=download)
+    workers = max(1, (os.cpu_count() or 2) // 2)   # 재인코딩 송출과 같이 돌아도 끊기지 않게 (D156)
+    return RapidOcrEngine(model_dir=str(models_dir()), download=download, workers=workers)
+
+
+def _language(lang: str) -> Any:
+    """'ko'·'kor'·'zh' → babelfish Language, 동봉 모델로 못 읽으면 None."""
+    from babelfish import Language
+    from pgsrip.engines.rapidocr import model_of
+    try:
+        language = Language.fromalpha2(lang) if len(lang) == 2 else Language.fromalpha3b(lang)
+    except Exception:  # pylint: disable=broad-except  # und·모르는 코드
+        return None
+    model = model_of(language, "small")
+    return language if model and (model[0] == "PP-OCRv6" or model[1] in _BUNDLED_V5) else None
+
+
+def can_read(lang: str) -> bool:
+    """이 언어의 그림 자막을 동봉 모델로 읽을 수 있는지 (모델을 불러오지 않음)."""
+    return _language(lang) is not None
+
+
+def _read_items(path: Path) -> list[Any]:
+    from pgsrip.formats import vobsub
+    from pgsrip.formats.pgs import read_display_sets, read_items
+    try:
+        if path.suffix.lower() == ".idx":
+            idx = path.read_bytes()
+            sub = path.with_suffix(".sub").read_bytes()
+            tracks = vobsub.read_idx(idx, path.name).tracks
+            if not tracks:
+                raise SubtitleError(f"VobSub 트랙 없음: {path.name}")   # 로그 전용
+            return vobsub.read_items(idx, sub, tracks[0].index, path.name)
+        return read_items(list(read_display_sets(path.read_bytes(), path.name)), path.name)
+    except SubtitleError:
+        raise
+    except Exception as err:  # pylint: disable=broad-except  # 신뢰하지 않는 입력: 해석 실패는 모두 같은 처리
+        raise SubtitleError(f"그림 자막 해석 실패: {path.name} ({err})") from err   # 로그 전용
+
+
+def convert(path: Path, lang: str, on_progress: Callable[[int], None] | None = None) -> list[Cue]:
+    """.sup / .idx(+.sub) → Cue. on_progress가 예외를 던지면 그 자리에서 멈춘다.
+    모델 없는 언어는 OcrUnsupported, 해석 실패·글자 0개는 SubtitleError."""
+    global _engine_obj  # pylint: disable=global-statement
+    language = _language(lang)
+    if language is None:
+        raise OcrUnsupported(f"동봉 모델로 못 읽는 언어: {lang}")   # 로그 전용
+    items = _read_items(path)
+    with _engine_lock:
+        if _engine_obj is None:
+            _engine_obj = _engine()
+        engine = _engine_obj
+        engine.prepare([language])
+        if not engine.supports(language):
+            raise SubtitleError(f"OCR 모델을 불러오지 못함: {lang} ({models_dir()})")   # 로그 전용
+        cues: list[Cue] = []
+        for start in range(0, len(items), _CHUNK):
+            chunk = [i for i in items[start:start + _CHUNK] if i.height]   # 빈 그림(지우기)은 뺌
+            try:
+                readings = engine.recognize(chunk, language, None) if chunk else []
+            except Exception as err:  # pylint: disable=broad-except
+                raise SubtitleError(f"OCR 실패: {err}") from err   # 로그 전용
+            for item, reading in zip(chunk, readings):
+                text = clean_markup(reading.text or "")
+                if text and item.end > item.start:
+                    cues.append(Cue(item.start / 1000, item.end / 1000, text))
+            if on_progress:
+                on_progress(min(99, (start + _CHUNK) * 100 // len(items)))
+    if not cues:
+        raise SubtitleError(f"그림 자막에서 글자를 읽지 못함: {path.name}")   # 로그 전용
+    _LOGGER.info("그림 자막 OCR: %s %d개", lang, len(cues))
+    return cues
 
 
 def fetch() -> int:

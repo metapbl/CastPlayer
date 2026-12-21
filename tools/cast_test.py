@@ -2777,11 +2777,121 @@ def _gui_cases(check: Callable[[str, bool, str], None]) -> None:
     theme.apply_theme(app, "system")                        # 2.0: 적용 전에는 색이 없음 (KeyError)
     for fn in (_conn_cases, _play_cases, _media_cases, _lost_cases, _log_slow_close_cases,
                _ui_cases, _lang_cases, _layout_cases, _track_text_cases, _state_line_cases, _status_more_cases, _cancel_cases,
-               _thumb_cases):
+               _thumb_cases, _ocr_cases):
         try:
             fn(check)
         except Exception as err:  # pylint: disable=broad-except
             check(f"GUI {fn.__name__}", False, f"예외: {err!r}")
+
+
+# ===================== 그림 자막 OCR (D146, D151, D154) =====================
+def _sup_segment(kind: int, pts_ms: int, data: bytes) -> bytes:
+    pts = pts_ms * 90
+    return b"PG" + pts.to_bytes(4, "big") + bytes(4) + bytes([kind]) + len(data).to_bytes(2, "big") + data
+
+
+def _pgs_rle(rows: list[bytes]) -> bytes:
+    """PGS 줄 단위 RLE. 색 0(투명)·1(글자) 두 가지만."""
+    out = bytearray()
+    for row in rows:
+        i = 0
+        while i < len(row):
+            c, n = row[i], 1
+            while i + n < len(row) and row[i + n] == c and n < 16383:
+                n += 1
+            if c and n == 1:
+                out.append(c)
+            elif not c:
+                out += bytes([0, n]) if n < 64 else bytes([0, 0x40 | n >> 8, n & 0xFF])
+            else:
+                out += bytes([0, 0x80 | n, c]) if n < 64 else bytes([0, 0xC0 | n >> 8, n & 0xFF, c])
+            i += n
+        out += b"\x00\x00"
+    return bytes(out)
+
+
+def _write_sup(path: Path, cues: list[tuple[int, int, list[bytes]]]) -> None:
+    """합성 PGS: (시작 ms, 끝 ms, 줄마다 색 번호 bytes) → .sup. 1920×1080 화면 아래쪽에 그림 하나."""
+    out = bytearray()
+    for n, (start, end, rows) in enumerate(cues):
+        w, h = len(rows[0]), len(rows)
+        x, y = (1920 - w) // 2, 900
+        pcs = (b"\x07\x80\x04\x38\x10" + (n * 2).to_bytes(2, "big") + b"\x80\x00\x00\x01"
+               + b"\x00\x00\x00\x00" + x.to_bytes(2, "big") + y.to_bytes(2, "big"))
+        wds = b"\x01\x00" + x.to_bytes(2, "big") + y.to_bytes(2, "big") + w.to_bytes(2, "big") + h.to_bytes(2, "big")
+        pds = b"\x00\x00" + b"\x00\x10\x80\x80\x00" + b"\x01\xeb\x80\x80\xff"   # 0 투명, 1 흰 글자
+        rle = _pgs_rle(rows)
+        ods = (b"\x00\x00\x00\xc0" + (len(rle) + 4).to_bytes(3, "big")
+               + w.to_bytes(2, "big") + h.to_bytes(2, "big") + rle)
+        for kind, data in ((0x16, pcs), (0x17, wds), (0x14, pds), (0x15, ods), (0x80, b"")):
+            out += _sup_segment(kind, start, data)
+        clear = b"\x07\x80\x04\x38\x10" + (n * 2 + 1).to_bytes(2, "big") + b"\x00\x00\x00\x00"
+        for kind, data in ((0x16, clear), (0x17, wds), (0x80, b"")):
+            out += _sup_segment(kind, end, data)
+    path.write_bytes(bytes(out))
+
+
+def _text_rows(text: str, italic: bool = False) -> list[bytes]:
+    """Qt로 흰 글자를 그려 색 번호(0/1) 줄로. 실제 자막처럼 큰 산세리프."""
+    from PySide6.QtGui import QColor, QFont, QImage, QPainter
+    img = QImage(900, 90, QImage.Format.Format_Grayscale8)
+    img.fill(QColor(0, 0, 0))
+    # offscreen Qt는 시스템 글꼴 목록이 없어 한글이 네모로 그려짐 → 글꼴 파일을 직접 등록
+    fid = QFontDatabase.addApplicationFont(str(Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts" / "malgun.ttf"))
+    families = QFontDatabase.applicationFontFamilies(fid) if fid >= 0 else []
+    font = QFont(families[0] if families else "Malgun Gothic", 40)
+    font.setItalic(italic)
+    p = QPainter(img)
+    p.setFont(font)
+    p.setPen(QColor(255, 255, 255))
+    p.drawText(img.rect(), Qt.AlignmentFlag.AlignCenter, text)
+    p.end()
+    bits, bpl = bytes(img.constBits()), img.bytesPerLine()
+    return [bytes(1 if v >= 128 else 0 for v in bits[r * bpl:r * bpl + img.width()]) for r in range(img.height())]
+
+
+def _ocr_cases(check: Callable[[str, bool, str], None]) -> None:
+    import core.ocr as ocr_mod
+    from core.proc import LoadCancelled
+    from core.subtitles import SubtitleError
+    t0 = time.monotonic()
+    with tempfile.TemporaryDirectory() as tmp:
+        ko, en, bad = Path(tmp) / "ko.sup", Path(tmp) / "en.sup", Path(tmp) / "bad.sup"
+        _write_sup(ko, [(1000, 2500, _text_rows("안녕하세요")), (3000, 4200, _text_rows("반갑습니다", italic=True))])
+        _write_sup(en, [(500, 1800, _text_rows("Hello there"))])
+        bad.write_bytes(b"PG" + bytes(range(200)))
+        got = [(c.start, c.end, c.text) for c in ocr_mod.convert(ko, "ko")]
+        check("그림 자막 OCR: 합성 PGS 한국어(기울임 포함) → 같은 글자·시각 (D146)",
+              got == [(1.0, 2.5, "안녕하세요"), (3.0, 4.2, "반갑습니다")], f"{got}")
+        got = [(c.start, c.end, c.text) for c in ocr_mod.convert(en, "en")]
+        check("그림 자막 OCR: 합성 PGS 영어 → 같은 글자·시각", got == [(0.5, 1.8, "Hello there")], f"{got}")
+        try:
+            ocr_mod.convert(en, "th")
+            why = "예외 없음"
+        except ocr_mod.OcrUnsupported:
+            why = "OcrUnsupported"
+        check("그림 자막 OCR: 모델 없는 언어(태국어) → OcrUnsupported (D154)",
+              why == "OcrUnsupported" and not ocr_mod.can_read("th") and ocr_mod.can_read("ko"), why)
+        try:
+            ocr_mod.convert(bad, "en")
+            why = "예외 없음"
+        except SubtitleError as err:
+            why = f"SubtitleError {err}"
+        check("그림 자막 OCR: 깨진 .sup → SubtitleError (D151)", why.startswith("SubtitleError"), why)
+        calls: list[int] = []
+
+        def stop(pct: int) -> None:
+            calls.append(pct)
+            raise LoadCancelled()
+        try:
+            ocr_mod.convert(ko, "ko", stop)
+            why = "끝까지 감"
+        except LoadCancelled:
+            why = "멈춤"
+        check("그림 자막 OCR: 진행 알림이 예외를 던지면 그 자리에서 멈춤", why == "멈춤" and len(calls) == 1,
+              f"{why}, 알림 {calls}")
+    sec = time.monotonic() - t0
+    check("그림 자막 OCR 시험 3초 이내 (D104)", sec <= 3.0, f"{sec:.1f}초")
 
 
 # ===================== 키프레임 목차 (F2-9, D098) =====================

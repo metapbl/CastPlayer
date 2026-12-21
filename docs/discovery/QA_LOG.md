@@ -618,3 +618,23 @@ Q: 그림 자막(PGS·VobSub)을 OCR로 SRT로 바꾸는 방식 — 어느 엔�
 - 대가: onnxruntime에 Python 3.15 휠 없음(3.13 필요), 추가 크기 onnxruntime 52MB + rapidocr 32MB + 모델 33MB, pgsrip가 끌어오는 opencv 126MB. mkv 안 VobSub는 ffmpeg로 못 꺼냄(MKVToolNix 또는 직접 추출 필요), PGS는 ffmpeg `-c copy .sup`로 됨
 A: "RapidOCR로 진행" (Python 버전은 내려도 됨, 실제 품질이 중요)
 → O131 (PRD 변경 대기)
+
+### Q123 · 2026-12-21 · PRD 변경 · [U]
+Q: 그림 자막 OCR 동작 6개 — 1 변환 시점(고를 때 그 트랙만, 뒤에서 "변환 중 n%") 2 자동 선택 순서(같은 언어 텍스트 다음에 내장 그림) 3 외부 .sup·.idx+.sub도 목록에 4 mkv 안 VobSub는 이번에 "지원 안 함" 유지 5 말줄임표 누락은 README 한계로 6 변환 실패는 그 트랙만 회색 "변환 실패"
+A: "추천대로"
+→ D146~D151
+
+### Q124 · 2026-12-21 · PRD 변경 · [U]
+Q: 7 개발 환경 Python 3.13 8 pgsrip을 --no-deps 의존성으로(opencv는 headless 하나) 9 OCR 모델은 zip에 넣고 내려받지 않음(PP-OCRv6 small·한국어·키릴, 그 밖 언어는 "이 언어는 변환 못 함"). [AI] 캐시는 cache/·종료 때 삭제, OCR 스레드는 코어 절반
+A: "추천대로"
+→ D152~D156
+
+### Q125 · 2026-12-21 · PRD 변경 · [U]
+Q: [리드백] 그림 자막 OCR 13개 항목(D146~D156, 라이선스 고지, 보안 정책 구성요소·의존성 줄)과 인수 기준 F5-2 고침·F5-8~F5-12
+A: "맞음"
+→ D146~D156 확정, PRD §2·F5·§4·§5·§8, SECURITY_POLICY §2·§8 갱신
+
+### Q126 · 2026-12-21 · PRD 변경 · [U]
+Q: [관문] PRD 변경(그림 자막 OCR, D146~D156)과 보안 정책 갱신 승인?
+A: "승인합니다"
+→ PRD·SECURITY_POLICY approved (2026-12-21)

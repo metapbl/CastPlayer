@@ -3580,6 +3580,10 @@ def make_shots(out: Path) -> int:
 
 
 def main() -> int:   # 인자 해석·로그 준비만 하고 본 실행은 run()
+    # 3.13은 파이프로 받을 때 cp949로 내보내 '—' 등에서 멈춤 (3.15는 UTF-8 모드 기본). 훅은 UTF-8로 읽음 (D152)
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")   # type: ignore[union-attr]
     ap = argparse.ArgumentParser()
     ap.add_argument("file", nargs="?")
     ap.add_argument("--host", action="append", default=[], help="크롬캐스트 IP(반복 가능)")

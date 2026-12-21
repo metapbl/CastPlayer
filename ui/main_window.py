@@ -28,7 +28,7 @@ from core.planner import Mode, Plan, PlanError
 from core.player import PlaybackController
 from core.playlist import Playlist, PlaylistItem
 from core.probe import MediaInfo
-from core.subtitles import PENDING
+from core.subtitles import OCR_RUNNING, PENDING
 from core.thumbs import thumbnail
 from ui import theme
 from ui.bridge import CastBridge
@@ -698,21 +698,24 @@ class MainWindow(QMainWindow):
         self.sub_combo.clear()
         self.sub_combo.addItem(tr("끄기"), 0)
         subs, cur = self.ctrl.subs, self.ctrl.subtitle
+        key = self.ctrl.item.subtitle_key if self.ctrl.item else None   # 변환 중인 그림 자막도 선택으로 보임
         for n, t in enumerate(subs.tracks if subs else [], 1):
-            self.sub_combo.addItem(subtitle_text(t, self.ctrl.sub_progress), n)
+            pct = self.ctrl.ocr_progress if t.note == OCR_RUNNING else self.ctrl.sub_progress
+            self.sub_combo.addItem(subtitle_text(t, pct), n)
             if t.stream_title:
                 self.sub_combo.setItemData(n, t.stream_title, Qt.ItemDataRole.ToolTipRole)
-            if not t.supported:                     # 회색 비활성, 자리만 남김
+            if not t.selectable:                    # 회색 비활성, 자리만 남김
                 self.sub_combo.model().item(n).setEnabled(False)  # pyright: ignore[reportAttributeAccessIssue]  # 기본 모델은 QStandardItemModel
-            if cur is t:
+            if cur is t or t.key == key:
                 self.sub_combo.setCurrentIndex(n)
         self._show_sync()
 
     def _on_subtitles(self, state: str, pct: int) -> None:
         """내장 자막 뒤에서 추출 (D109): 진행률은 글자만 바꾸고, 끝나거나 멈추면 목록을 다시 채움."""
-        if state == "progress":
+        if state in ("progress", "ocr"):            # ocr: 그림 자막 변환 진행 (D147)
+            note = PENDING if state == "progress" else OCR_RUNNING
             for n, t in enumerate(self.ctrl.subs.tracks if self.ctrl.subs else [], 1):
-                if t.note == PENDING:
+                if t.note == note:
                     self.sub_combo.setItemText(n, subtitle_text(t, pct))
             self._show_state()
             return

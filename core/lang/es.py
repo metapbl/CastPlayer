@@ -151,8 +151,10 @@ STRINGS: dict[str, str] = {
         'Formatos compatibles',
     '내장 텍스트 자막':
         'Subtítulos de texto incrustados',
-    '그림 자막은 안 됨':
-        'Los subtítulos de imagen no son compatibles',
+    '그림 자막은 글자로 바꿔 보냄':
+        'Los subtítulos de imagen se convierten a texto',
+    '영상 안의 VobSub·DVB는 안 됨':
+        'VobSub·DVB dentro del vídeo no son compatibles',
     '그대로':
         'se mantiene',
     '등은 스테레오로 바꿈':
@@ -394,6 +396,7 @@ STRINGS: dict[str, str] = {
     '변환 중': 'Convirtiendo',
     '변환 실패': 'Error de conversión',
     '추출 중 {n}%': 'Extrayendo {n}%',
+    '변환 중 {n}%': 'Convirtiendo {n}%',
     '내장 자막을 준비했습니다.': 'Los subtítulos incrustados están listos.',
     '불러오는 중': 'Cargando',
     '다시 연결 중': 'Reconectando',

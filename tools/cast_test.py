@@ -2780,7 +2780,7 @@ def _gui_cases(check: Callable[[str, bool, str], None]) -> None:
     theme.apply_theme(app, "system")                        # 2.0: 적용 전에는 색이 없음 (KeyError)
     for fn in (_conn_cases, _play_cases, _media_cases, _lost_cases, _log_slow_close_cases,
                _ui_cases, _lang_cases, _layout_cases, _track_text_cases, _state_line_cases, _status_more_cases, _cancel_cases,
-               _thumb_cases, _ocr_cases):
+               _thumb_cases, _ocr_cases, _ocr_ui_cases):
         try:
             fn(check)
         except Exception as err:  # pylint: disable=broad-except
@@ -2897,6 +2897,49 @@ def _ocr_cases(check: Callable[[str, bool, str], None]) -> None:
     check("그림 자막 OCR 시험 3초 이내 (D104)", sec <= 3.0, f"{sec:.1f}초")
     _ocr_list_cases(check)
     _ocr_job_cases(check)
+
+
+def _ocr_ui_cases(check: Callable[[str, bool, str], None]) -> None:
+    """그림 자막 목록 글자·고를 수 있음·진행률, 도움말 칩 (D146, D150)."""
+    import core.subtitles as subs_mod
+    from ui.dialogs import build_help
+    from ui.tracks import subtitle_text
+    w, _cm, ctrl, _bridge = _gui(loaded=True)
+    ctrl.info = SimpleNamespace(path=Path("selftest.mkv"), duration=6000.0, audio=())
+
+    def img(key: str, note: str) -> SubtitleTrack:
+        return SubtitleTrack(key, "#1", "ko", False, note=note, codec="hdmv_pgs_subtitle", image=True)
+    ctrl.subs = SubtitleSet([img("emb:2", subs_mod.OCR_RUNNING), img("emb:3", subs_mod.OCR_TODO),
+                             img("emb:4", subs_mod.OCR_NOLANG), img("emb:5", subs_mod.OCR_FAILED)])
+    job = SimpleNamespace(pct=37, key="emb:2")
+    ctrl._ocr_job = job     # type: ignore[assignment]  # pylint: disable=protected-access
+    ctrl._sub_id = None                                     # pylint: disable=protected-access
+    assert ctrl.item is not None                            # loaded=True
+    ctrl.item.subtitle_key = "emb:2"
+    w._fill_tracks()   # pylint: disable=protected-access
+    model = w.sub_combo.model()
+    texts = [w.sub_combo.itemText(i) for i in range(w.sub_combo.count())]
+    enabled = [model.item(i).isEnabled() for i in range(1, w.sub_combo.count())]  # pyright: ignore[reportAttributeAccessIssue]
+    check("F5-2·F5-10 목록: 변환 중 n%·변환 전은 고를 수 있음, 이 언어는 변환 못 함·변환 실패는 회색, 변환 중인 트랙이 선택됨",
+          texts[1:] == ["한국어 · 내장 PGS · 변환 중 37%", "한국어 · 내장 PGS · 변환 전",
+                        "한국어 · 내장 PGS · 이 언어는 변환 못 함", "한국어 · 내장 PGS · 변환 실패"]
+          and enabled == [True, True, False, False] and w.sub_combo.currentIndex() == 1,
+          f"{texts}, 고를 수 있음 {enabled}, 선택 {w.sub_combo.currentIndex()}")
+    job.pct = 64
+    w._on_subtitles("ocr", 64)   # pylint: disable=protected-access
+    check("변환 진행 알림은 그 줄 글자만 바꿈 (목록을 다시 채우지 않아 열린 목록이 닫히지 않음)",
+          w.sub_combo.itemText(1).endswith("변환 중 64%") and w.sub_combo.currentIndex() == 1,
+          w.sub_combo.itemText(1))
+    txt = subtitle_text(SubtitleTrack("ext:m.kor.sup", "m.kor.sup", "ko", True, (Cue(0.0, 1.0, "a"),),
+                                      external=True, image=True))
+    check("변환한 외부 그림 자막은 파일 이름·줄 수", txt == "한국어 · m.kor.sup · 1줄", txt)
+    d = build_help(w, mw_mod.VIDEO_EXTS)
+    chips = [lb.text() for lb in d.findChildren(QLabel) if lb.objectName() == "chip"]
+    no = [lb.text() for lb in d.findChildren(QLabel) if lb.objectName() == "nochip"]
+    d.deleteLater()
+    _close(w)
+    check("도움말 지원 형식: PGS·sup·idx는 지원 칩, 안 되는 것은 영상 안 VobSub만 (D146, D150)",
+          {"PGS", "sup", "idx"} <= set(chips) and no == ["✕ VobSub"], f"지원 {chips[-6:]}, 안 됨 {no}")
 
 
 def _ocr_job_cases(check: Callable[[str, bool, str], None]) -> None:

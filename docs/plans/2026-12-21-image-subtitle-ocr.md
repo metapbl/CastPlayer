@@ -25,9 +25,9 @@ Test seam: `PlaybackController.load()`·`select_subtitle()`·`stop()`과 `Subtit
 - [x] 5. 뒤에서 변환 `_OcrJob`: 그림 트랙을 고르거나 자동 선택되면 내장은 ffmpeg로 `.sup`을 꺼내고(진행률 앞 절반) OCR(뒤 절반), 목록에 "변환 중 n%", 끝나면 새 묶음으로 바꾸고 싱크값을 옮기고 그 트랙이 켜져 있으면 다시 불러오기(재생 시작 전이면 D134 규칙). 다른 자막·끄기·정지·새 파일이면 취소(남는 ffmpeg·스레드 없음), 실패는 그 트랙만 "변환 실패", 연결 끊긴 동안은 D029대로 멈추지 않음 (D147, D151) (after: 4)
   - 먼저 실패하는 시험: F5-8(화면 한국어 + 내장 PGS뿐 → 자동 선택 → 진행 알림 → 다시 불러오기 1회, 가짜 엔진), F5-9(변환 중 다른 자막 → 취소, `Get-Process ffmpeg` 증가 없음), F5-10의 "변환 실패" 절반(가짜 엔진이 예외 → 회색, 재생 계속)
   - Check: `--selftest` 통과 — 2026-12-21 179/179·20.6초. 내장 PGS를 진짜 ffmpeg로 꺼내 진짜 모델로 읽는 시험 추가(시각 1.0~2.5초 일치). 시험 mkv는 `-copyts`로 만들어야 함(없으면 ffmpeg가 .sup 입력의 첫 시각을 0으로 당겨 넣음, 꺼내는 쪽은 파일 시작 기준이라 문제없음). 변환 중 고른 트랙은 TV 자막 끔, 끝나면 `SubtitleSet.with_cues`로 새 묶음(trackId 다시 매김·싱크 옮김) → 켜져 있으면 "그림 자막 변환" 다시 불러오기(D134·끊김 보류는 기존 `_reload_for_subtitle` 경로). 정지 뒤 다시 재생하면 변환 다시 시작. 화면 알림 상태 "ocr"·"ocr_done"은 6번에서 목록 표기와 함께 다룸(지금은 진행마다 목록을 다시 채움, 그림 자막은 아직 회색). ffmpeg 남음 확인은 가짜 엔진이라 직접 못 함 — 취소 때 ffmpeg 종료는 기존 `_run_with_progress` 경로
-- [ ] 6. 화면: 목록 표기("변환 중 n%"·"변환 실패"·"이 언어는 변환 못 함"·그림 자막 줄 표기), 도움말 지원 형식 칩(PGS 지원, VobSub ✕ 유지), 새 문장 5개 사전 (D146, D150) (after: 5)
+- [x] 6. 화면: 목록 표기("변환 중 n%"·"변환 실패"·"이 언어는 변환 못 함"·그림 자막 줄 표기), 도움말 지원 형식 칩(PGS 지원, VobSub ✕ 유지), 새 문장 5개 사전 (D146, D150) (after: 5)
   - 먼저 실패하는 시험: GUI 자가검사(offscreen) — 목록 글과 회색 여부, 도움말 칩 목록, 사전에 새 키 빠짐 없음(기존 사전 검사)
-  - Check: `--selftest` 통과
+  - Check: `--selftest` 통과 — 2026-12-21 183/183. 목록: "변환 중 n%"(진행 알림은 그 줄 글자만 바꿈)·"변환 전"은 고를 수 있음, "이 언어는 변환 못 함"·"변환 실패"는 회색, 변환 중인 트랙은 `subtitle_key`로 선택 표시. 변환한 그림 자막은 다른 자막처럼 "형식·n줄". 도움말: sup·idx·PGS 지원 칩 + "그림 자막은 글자로 바꿔 보냄", ✕ VobSub + "영상 안의 VobSub·DVB는 안 됨"(옛 "그림 자막은 안 됨" 키 삭제). 상태줄에 변환 진행률은 넣지 않음(목록에 있음)
 - [ ] 7. 배포 준비: `CastPlayer.spec`에 `models/`·onnxruntime 넣기, `THIRD_PARTY_NOTICES.md`(pgsrip·onnxruntime MIT, RapidOCR·opencv·PP-OCR 모델 Apache-2.0, 모델 파일 이름·SHA256), README 6개 언어(지원 형식, 한계: 말줄임표 누락·컨테이너 안 VobSub 미지원·변환 시간, 개발자 설치 명령) (D146, D151, D153, D154) (after: 6)
   - Check: 빌드(실행 전 확인) → `dist\CastPlayer`에 모델 3개·onnxruntime DLL 있음, 시험 흔적(`bin`·`logs`·`cache`·`config.json`) 없음, 빌드 exe에서 OCR이 도는지는 8번 실기기 ⑦에서 빌드본으로 확인, zip 크기 기록. README 6개 언어가 같은 절 구성(readme.md §6)
 - [ ] 8. Acceptance — PRD F5 인수 기준 전체와 성공 기준

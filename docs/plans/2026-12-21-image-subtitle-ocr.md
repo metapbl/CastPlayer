@@ -12,8 +12,8 @@ Global constraints: core는 Qt를 import하지 않는다(D003). 자막 문장은
 Test seam: `PlaybackController.load()`·`select_subtitle()`·`stop()`과 `SubtitleSet.tracks`/`auto_select()` (가짜 cast + 가짜 OCR 엔진). 진짜 모델은 `core.ocr`의 공개 함수에 합성 그림으로.
 
 ## Tasks
-- [ ] 1. 개발 환경 Python 3.13: `.venv`를 3.13으로 다시 만들고 기존 requirements + pyinstaller·pip-audit·ruff 설치, `pyrightconfig.json`의 Python 버전 확인 (D152)
-  - Check: `--selftest` 160/160·20초 이내, `ruff check`·`pyright` 0건 — 동작 변경 없음(구조 작업)
+- [x] 1. 개발 환경 Python 3.13: `.venv`를 3.13으로 다시 만들고 기존 requirements + pyinstaller·pip-audit·ruff 설치, `pyrightconfig.json`의 Python 버전 확인 (D152)
+  - Check: `--selftest` 160/160·20초 이내, `ruff check`·`pyright` 0건 — 동작 변경 없음(구조 작업) — 2026-12-21 3.13.17, 패키지 목록이 3.15 .venv와 같음(lock 그대로), 160/160·19.7초(같은 때 3.15는 21.6초, PC 부하 차이), ruff·pyright 0건. 옛 환경은 `.venv315`로 보관
 - [ ] 2. OCR 의존성·모델: requirements에 `pgsrip`(`--no-deps`, 설치 명령을 README 개발자 절에) + pgsrip·RapidOCR이 실제로 import하는 의존성, `opencv-python-headless`만. `core/ocr.py`의 `--fetch`가 세 모델(PP-OCRv6 small, PP-OCRv5 korean, cyrillic)을 `models/`에 받음. `models/`는 git 제외. lock 다시 만듦 (D153, D154) (after: 1)
   - Check: `pip list`에 `opencv-python`(headless 아닌 것) 없음, `python -m core.ocr --fetch` 뒤 `models/`에 3개 파일·SHA256 출력, `pip-audit -r requirements.lock.txt` 알려진 취약점 0
 - [ ] 3. `core/ocr.py` 변환 함수: `.sup`/`.idx` 경로 + 언어 → `Cue` 목록, `on_progress(pct)`가 예외를 던지면 즉시 멈춤, 스레드 수 = 코어 절반(최소 1), 모델 없는 언어는 `OcrUnsupported`, 해석 실패·글자 0개는 `SubtitleError`. 결과 글자는 기존 자막처럼 이스케이프(보안 정책 §4) (D146, D151, D154, D156) (after: 2)

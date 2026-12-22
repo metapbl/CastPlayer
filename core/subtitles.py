@@ -352,9 +352,7 @@ def _external_tracks(video: Path) -> list[SubtitleTrack]:
     for path in find_external(video):
         ext, flang = path.suffix.lower(), _file_lang(video, path)
         if ext in IMAGE_SUB_EXTS:
-            note = N_("읽기 실패") if ext == ".idx" and not path.with_suffix(".sub").is_file() else _ocr_note(flang)
-            tracks.append(SubtitleTrack(f"ext:{path.name}", path.name, flang, False,
-                                        external=True, note=note, image=True))
+            tracks += _external_images(path, flang)
             continue
         try:
             text = read_text(path)
@@ -378,6 +376,27 @@ def _external_tracks(video: Path) -> list[SubtitleTrack]:
             _LOGGER.warning("외부 자막 읽기 실패: %s (%s)", path.name, err)
             tracks.append(SubtitleTrack(f"ext:{path.name}", path.name, flang, False,
                                         external=True, note=N_("읽기 실패")))
+    return tracks
+
+
+def _external_images(path: Path, flang: str) -> list[SubtitleTrack]:
+    """.sup은 트랙 하나, .idx는 든 언어마다 하나 (D162). 언어는 .idx 안의 정보 → 없으면 파일 이름."""
+    from .ocr import idx_languages   # 순환 import: ocr이 이 모듈의 Cue를 씀
+    key = f"ext:{path.name}"
+    if path.suffix.lower() != ".idx":
+        return [SubtitleTrack(key, path.name, flang, False, external=True, note=_ocr_note(flang), image=True)]
+    try:
+        langs = idx_languages(path) if path.with_suffix(".sub").is_file() else {}
+    except SubtitleError as err:
+        _LOGGER.warning("%s", err)
+        langs = {}
+    if not langs:
+        return [SubtitleTrack(key, path.name, flang, False, external=True, note=N_("읽기 실패"), image=True)]
+    tracks = []
+    for index, code in langs.items():
+        lang = norm_lang(code) if code else flang
+        tracks.append(SubtitleTrack(f"{key}:{index}", path.name, lang, False,
+                                    external=True, note=_ocr_note(lang), image=True))
     return tracks
 
 
@@ -516,13 +535,15 @@ def _ocr_note(lang: str) -> str:
 
 
 def _ocr_cache(info: MediaInfo, track: SubtitleTrack) -> tuple[Path, int]:
-    """(캐시 파일, 키). 내장은 영상 파일·스트림 번호, 외부는 그림 자막 파일 기준 (D155)."""
+    """(캐시 파일, 번호). 내장은 영상 파일·스트림 번호, 외부는 그림 자막 파일·.idx 안의 트랙 번호 (D155, D162)."""
+    tail = track.key.rpartition(":")[2]            # "emb:3", "ext:영화.idx:1", "ext:영화.sup"
+    index = int(tail) if tail.isdecimal() else 0
     # 언어 정보가 없으면 결과가 화면 언어에 달림 (D158)
     kind = "ocr" if track.language != "und" else f"ocr-{_ocr_lang('und')}"
     try:
         if track.external:
-            return _cache_file(info.path.parent / track.label, kind), 0
-        return _cache_file(info.path, kind), int(track.key.removeprefix("emb:"))
+            return _cache_file(info.path.parent / track.label, kind), index
+        return _cache_file(info.path, kind), index
     except OSError as err:
         raise SubtitleError(f"파일 정보 읽기 실패: {err}") from err   # 로그 전용
 
@@ -536,7 +557,7 @@ def ocr_track(info: MediaInfo, track: SubtitleTrack, on_progress: ProgressFn | N
         return cached[k]
     lang = _ocr_lang(track.language)
     if track.external:
-        cues = ocr.convert(info.path.parent / track.label, lang, on_progress)
+        cues = ocr.convert(info.path.parent / track.label, lang, on_progress, k)
     else:
         cf.parent.mkdir(parents=True, exist_ok=True)
         sup = cf.with_name(f"{cf.stem}-{threading.get_ident()}.sup")   # 취소 중인 앞 변환과 겹치지 않게

@@ -1,5 +1,5 @@
 # 그림 자막 OCR (D146~D156)
-Status: active | Started: 2026-12-21 | Source: PRD F5, §2.1·§2.3·§2.6·§4·§5 (D146~D156)
+Status: done (2026-12-22) | Started: 2026-12-21 | Source: PRD F5, §2.1·§2.3·§2.6·§4·§5 (D146~D156)
 
 Goal: 내장 PGS와 영상 옆 `.sup`·`.idx`+`.sub` 그림 자막을 고르면(자동 선택 포함) 뒤에서 RapidOCR로 글자로 바꿔 다른 자막처럼 TV에 보인다. 컨테이너 안의 VobSub·DVB는 회색 "지원 안 함" 그대로다. 인터넷 연결 없이 동봉 모델만 쓴다.
 Structure:
@@ -30,7 +30,7 @@ Test seam: `PlaybackController.load()`·`select_subtitle()`·`stop()`과 `Subtit
   - Check: `--selftest` 통과 — 2026-12-21 183/183. 목록: "변환 중 n%"(진행 알림은 그 줄 글자만 바꿈)·"변환 전"은 고를 수 있음, "이 언어는 변환 못 함"·"변환 실패"는 회색, 변환 중인 트랙은 `subtitle_key`로 선택 표시. 변환한 그림 자막은 다른 자막처럼 "형식·n줄". 도움말: sup·idx·PGS 지원 칩 + "그림 자막은 글자로 바꿔 보냄", ✕ VobSub + "영상 안의 VobSub·DVB는 안 됨"(옛 "그림 자막은 안 됨" 키 삭제). 상태줄에 변환 진행률은 넣지 않음(목록에 있음)
 - [x] 7. 배포 준비: `CastPlayer.spec`에 `models/`·onnxruntime 넣기, `THIRD_PARTY_NOTICES.md`(pgsrip·onnxruntime MIT, RapidOCR·opencv·PP-OCR 모델 Apache-2.0, 모델 파일 이름·SHA256), README 6개 언어(지원 형식, 한계: 말줄임표 누락·컨테이너 안 VobSub 미지원·변환 시간, 개발자 설치 명령) (D146, D151, D153, D154) (after: 6)
   - Check: 빌드(실행 전 확인) → `dist\CastPlayer`에 모델 3개·onnxruntime DLL 있음, 시험 흔적(`bin`·`logs`·`cache`·`config.json`) 없음, 빌드 exe에서 OCR이 도는지는 8번 실기기 ⑦에서 빌드본으로 확인, zip 크기 기록. README 6개 언어가 같은 절 구성(readme.md §6) — 2026-12-22 빌드 오류 없음, 모델 3개·`onnxruntime.dll` 있음, 시험 흔적 없음, pip-audit 0건, 폴더 약 349MB·zip 155.6MB(1.4.0은 55.3MB, opencv 본체 86MB가 가장 큼). 안 쓰는 rapidocr 기본 모델 30MB·opencv ffmpeg DLL 39MB 제외. 같은 spec으로 만든 콘솔 exe에서 한·영·러 합성 `.sup` 읽음 — babelfish 변환기·패키지 버전 정보 누락을 여기서 찾아 고침(R§4 T29). pysrt(GPLv3)는 빈 대역(D159). 고지는 `Analysis-00.toc`에서 뽑은 목록. 자가검사 183/183·21.3~21.9초(재시작 직후 첫 실행은 30.6초, OCR 시험 6.3초로 시간 기준만 실패)
-- [ ] 8. Acceptance — PRD F5 인수 기준 전체와 성공 기준
+- [x] 8. Acceptance — PRD F5 인수 기준 전체와 성공 기준 — 자동 시험·스펙 검토까지 끝냄. 다시 빌드와 실기기 F5-12는 `2026-12-22-vobsub.md` 5·6번으로 옮김 (D164)
   - Check: 전체 시험 `.venv\Scripts\python -m tools.cast_test --selftest --log` 통과·25초 이내 | Device: F5-12 — 한국어 PGS 영화를 GUI로 열어(로그 기록 켬) ① 목록에서 PGS가 고를 수 있게 보임 ② 자동 선택되고 "변환 중 n%"가 오름 ③ 약 1분 안에 TV에 자막이 텍스트 자막과 같은 모양(투명 배경·흰 글자·검은 테두리)으로 뜸 ④ 대사와 시각이 맞음 ⑤ 크기·싱크 조절이 됨 ⑥ 다른 자막으로 바꾸고 다시 PGS로 오면 바로 켜짐(캐시) ⑦ 빌드한 exe로 영어 PGS 영화도 같음
   - Spec review: 문맥 없는 subagent에게 이 계획 파일, PRD F5 절, `git diff {계획 시작 커밋}..`을 주고 빠진 것·요청 없이 더한 것·잘못 구현한 것을 받음
   - 2026-12-22 스펙 검토 결과: 빠진 것 1(여러 언어가 든 `.idx`는 첫 언어만 — 다음 VobSub 세션에서, D160), 더한 것 없음, 잘못 구현 13. 재현 시험을 먼저 넣고(12개 추가) 고침: 텍스트 추출이 끝나면 다른 자막이 켜짐(T31), m2ts 시각(T30), 취소가 첫 자막까지 늦음, 임시 .sup 겹침, 취소한 줄의 "변환 중 n%" 남음, 실패 트랙 재변환, 불필요한 다시 불러오기, 3글자 언어 코드, 화면 언어별 캐시, pgsrip 없을 때 영상이 안 열림, README의 자동 선택 문구. 자가검사 195/195·22.6초. 남김: 변환 취소 직후 종료하면 임시 .sup이 남을 수 있음(다음 종료 때 지워짐). 고친 코드로 다시 빌드 필요

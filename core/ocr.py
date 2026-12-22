@@ -76,32 +76,38 @@ def can_read(lang: str) -> bool:
     return _language(lang) is not None
 
 
-def _read_items(path: Path) -> list[Any]:
+def idx_languages(path: Path) -> dict[int, str]:
+    """.idx에 든 {트랙 번호: 언어 코드}. 언어가 안 적혔으면 "", 자막 0개인 트랙은 뺌 (D162)."""
+    try:
+        from pgsrip.formats import vobsub
+        tracks = vobsub.read_idx(path.read_bytes(), path.name).tracks
+    except Exception as err:  # pylint: disable=broad-except  # 신뢰하지 않는 입력, pgsrip 없는 소스 설치
+        raise SubtitleError(f".idx 읽기 실패: {path.name} ({err})") from err   # 로그 전용
+    return {t.index: t.language or "" for t in tracks if t.entries}
+
+
+def _read_items(path: Path, index: int) -> list[Any]:
     from pgsrip.formats import vobsub
     from pgsrip.formats.pgs import read_display_sets, read_items
     try:
         if path.suffix.lower() == ".idx":
             idx = path.read_bytes()
             sub = path.with_suffix(".sub").read_bytes()
-            tracks = vobsub.read_idx(idx, path.name).tracks
-            if not tracks:
-                raise SubtitleError(f"VobSub 트랙 없음: {path.name}")   # 로그 전용
-            return vobsub.read_items(idx, sub, tracks[0].index, path.name)
+            return vobsub.read_items(idx, sub, index, path.name)
         return read_items(list(read_display_sets(path.read_bytes(), path.name)), path.name)
-    except SubtitleError:
-        raise
     except Exception as err:  # pylint: disable=broad-except  # 신뢰하지 않는 입력: 해석 실패는 모두 같은 처리
         raise SubtitleError(f"그림 자막 해석 실패: {path.name} ({err})") from err   # 로그 전용
 
 
-def convert(path: Path, lang: str, on_progress: Callable[[int], None] | None = None) -> list[Cue]:
-    """.sup / .idx(+.sub) → Cue. on_progress가 예외를 던지면 그 자리에서 멈춘다.
+def convert(path: Path, lang: str, on_progress: Callable[[int], None] | None = None,
+            index: int = 0) -> list[Cue]:
+    """.sup / .idx(+.sub)의 index번 트랙 → Cue. on_progress가 예외를 던지면 그 자리에서 멈춘다.
     모델 없는 언어는 OcrUnsupported, 해석 실패·글자 0개는 SubtitleError."""
     global _engine_obj  # pylint: disable=global-statement
     language = _language(lang)
     if language is None:
         raise OcrUnsupported(f"동봉 모델로 못 읽는 언어: {lang}")   # 로그 전용
-    items = _read_items(path)
+    items = _read_items(path, index)
     with _engine_lock:
         if _engine_obj is None:
             _engine_obj = _engine()

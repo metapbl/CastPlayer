@@ -2834,6 +2834,61 @@ def _write_sup(path: Path, cues: list[tuple[int, int, list[bytes]]]) -> None:
     path.write_bytes(bytes(out))
 
 
+def _vobsub_spu(rows: list[bytes], ms: int) -> bytes:
+    """VobSub 그림 1개(SPU). 색 0(투명)·1(글자), ms 뒤에 사라짐 (단위가 1024/90ms라 최대 6ms 어긋남)."""
+    def field(first: int) -> bytes:
+        out = bytearray()
+        for row in rows[first::2]:
+            nib: list[int] = []
+            i = 0
+            while i < len(row):
+                n = 1
+                while i + n < len(row) and row[i + n] == row[i] and n < 255:
+                    n += 1
+                code = n << 2 | row[i]
+                size = 1 if n < 4 else 2 if n < 16 else 3 if n < 64 else 4
+                nib += [code >> 4 * k & 15 for k in reversed(range(size))]
+                i += n
+            nib += [0] * (len(nib) % 2)
+            out += bytes(a << 4 | b for a, b in zip(nib[::2], nib[1::2]))
+        return bytes(out)
+    top, bottom = field(0), field(1)
+    w, h = len(rows[0]), len(rows)
+    x, y = (1920 - w) // 2, 900
+    ctrl = 4 + len(top) + len(bottom)
+    area = ((x << 12 | x + w - 1) << 24 | y << 12 | y + h - 1).to_bytes(6, "big")
+    seq = (b"\x03\x00\x10" + b"\x04\x00\xf0" + b"\x05" + area
+           + b"\x06" + (4).to_bytes(2, "big") + (4 + len(top)).to_bytes(2, "big") + b"\x01\xff")
+    stop = ctrl + 4 + len(seq)
+    body = (ctrl.to_bytes(2, "big") + top + bottom + b"\x00\x00" + stop.to_bytes(2, "big") + seq
+            + round(ms * 90 / 1024).to_bytes(2, "big") + stop.to_bytes(2, "big") + b"\x02\xff")
+    return (len(body) + 2).to_bytes(2, "big") + body
+
+
+def _write_vobsub(idx: Path, langs: list[tuple[str, list[tuple[int, int, list[bytes]]]]]) -> None:
+    """합성 VobSub: [(언어, [(시작 ms, 끝 ms, 줄)])] → .idx + 같은 이름 .sub. 언어 순서가 index."""
+    head = "size: 1920x1080\npalette: 000000, ffffff" + ", 000000" * 14 + "\n"
+    sub = bytearray()
+    for n, (lang, cues) in enumerate(langs):
+        head += f"\nid: {lang}, index: {n}\n"
+        for start, end, rows in cues:
+            head += (f"timestamp: {start // 3600000:02d}:{start // 60000 % 60:02d}:{start // 1000 % 60:02d}:"
+                     f"{start % 1000:03d}, filepos: {len(sub):09x}\n")
+            spu, pts = _vobsub_spu(rows, end - start), start * 90
+            stamp = bytes([0x21 | pts >> 29 & 0x0E, pts >> 22 & 0xFF, pts >> 14 & 0xFE | 1, pts >> 7 & 0xFF, pts << 1 & 0xFE | 1])
+            for i in range(0, len(spu), 2000):
+                pes = b"\x81" + (b"\x80\x05" + stamp if i == 0 else b"\x00\x00") + bytes([0x20 + n]) + spu[i:i + 2000]
+                sub += (b"\x00\x00\x01\xba\x44\x00\x04\x00\x04\x01\x01\x89\xc3\xf8"
+                        + b"\x00\x00\x01\xbd" + len(pes).to_bytes(2, "big") + pes)
+    idx.write_text(head, encoding="utf-8")
+    idx.with_suffix(".sub").write_bytes(bytes(sub))
+
+
+def _same_cues(got: Any, want: list[tuple[float, float, str]]) -> bool:
+    return (len(got) == len(want) and all(abs(c.start - s) < 0.01 and abs(c.end - e) < 0.01 and c.text == text
+                                          for c, (s, e, text) in zip(got, want)))
+
+
 def _text_rows(text: str, italic: bool = False) -> list[bytes]:
     """Qt로 흰 글자를 그려 색 번호(0/1) 줄로. 실제 자막처럼 큰 산세리프."""
     from PySide6.QtGui import QColor, QFont, QImage, QPainter
@@ -2899,6 +2954,46 @@ def _ocr_cases(check: Callable[[str, bool, str], None]) -> None:
     _ocr_job_cases(check)
     _ocr_extract_cases(check)
     _ocr_text_cases(check)
+    _vobsub_idx_cases(check)
+
+
+def _vobsub_idx_cases(check: Callable[[str, bool, str], None]) -> None:
+    """여러 언어가 든 외부 .idx (F5-14, D162, D163). 글자 인식은 진짜 모델."""
+    import core.subtitles as subs_mod
+    v = VideoStream(0, "h264", "High", 41, 1920, 1080, "yuv420p", Fraction(24), "avc1")
+    dot = [b"\x01" * 40] * 20
+    with tempfile.TemporaryDirectory() as tmp:
+        video = Path(tmp) / "movie.mkv"
+        video.write_bytes(b"x")
+        info = MediaInfo(video, "matroska,webm", 600.0, v, (), ())
+        idx = Path(tmp) / "movie.idx"
+        _write_vobsub(idx, [("en", [(500, 1800, _text_rows("Hello there"))]), ("ko", [(1000, 2500, _text_rows("안녕하세요"))]),
+                            ("fr", [])])
+        _write_vobsub(Path(tmp) / "movie.jpn.idx", [("--", [(0, 1000, dot)])])
+        Path(tmp, "movie.empty.idx").write_text("# VobSub index file\n", encoding="utf-8")
+        Path(tmp, "movie.empty.sub").write_bytes(b"")
+        _write_vobsub(Path(tmp) / "movie.nosub.idx", [("ko", [(0, 1000, dot)])])
+        Path(tmp, "movie.nosub.sub").unlink()
+        subs = subs_mod.load_subtitles(info)
+        got = {t.key: (t.label, t.language, t.note) for t in subs.tracks}
+        check("F5-14 영어·한국어가 든 .idx는 언어마다 한 줄, 자막 0개인 언어는 올리지 않음 (D162)",
+              got.get("ext:movie.idx:0") == ("movie.idx", "en", "변환 전")
+              and got.get("ext:movie.idx:1") == ("movie.idx", "ko", "변환 전") and "ext:movie.idx:2" not in got, f"{got}")
+        check("F5-14 .idx 안에 언어가 없으면 파일 이름의 언어 (D162)", got.get("ext:movie.jpn.idx:0", ("", "", ""))[1] == "ja",
+              f"{got.get('ext:movie.jpn.idx:0')}")
+        check("언어가 하나도 없거나 짝 .sub이 없는 .idx는 \"읽기 실패\" (D162)",
+              all(got.get(f"ext:movie.{n}.idx", ("", "", ""))[2] == "읽기 실패" for n in ("empty", "nosub")), f"{got}")
+        pick = subs.auto_select("ko")
+        cache = subs_mod._cache_file(idx, "ocr")
+        try:
+            cues = subs_mod.ocr_track(info, pick) if pick and pick.key == "ext:movie.idx:1" else []
+            after = {t.key: t.note for t in subs_mod.load_subtitles(info).tracks}
+        finally:
+            cache.unlink(missing_ok=True)
+        check("F5-14 화면 한국어 → 한국어 줄 자동 선택, 그 언어의 자막만 글자·시작·끝 시각이 맞게 변환 (D163)",
+              _same_cues(cues, [(1.0, 2.5, "안녕하세요")]), f"고름 {pick and pick.key}, {cues}")
+        check("한 언어를 변환해도 같은 .idx의 다른 언어는 \"변환 전\" 그대로 (캐시가 섞이지 않음)",
+              after.get("ext:movie.idx:1") == "" and after.get("ext:movie.idx:0") == "변환 전", f"{after}")
 
 
 def _ocr_extract_cases(check: Callable[[str, bool, str], None]) -> None:
@@ -2920,10 +3015,10 @@ def _ocr_extract_cases(check: Callable[[str, bool, str], None]) -> None:
         track = subs_mod.load_subtitles(info).tracks[0]
         both, names = threading.Barrier(2, timeout=5), []
 
-        def fake(path, _lang, _p=None):
+        def fake(path, _lang, _p=None, _i=0):
             names.append(path.name)
             both.wait()                       # 두 변환이 동시에 임시 파일을 가진 상태
-            return [Cue(i.start / 1000, i.end / 1000, "a") for i in ocr_mod._read_items(path)]
+            return [Cue(i.start / 1000, i.end / 1000, "a") for i in ocr_mod._read_items(path, 0)]
         ocr_mod.convert = fake
         out: list = []
 
@@ -3205,8 +3300,7 @@ def _ocr_list_cases(check: Callable[[str, bool, str], None]) -> None:
         video = Path(tmp) / "movie.mkv"
         video.write_bytes(b"x")
         Path(tmp, "movie.kor.sup").write_bytes(b"PG")
-        Path(tmp, "movie.eng.idx").write_text("# VobSub index file\n", encoding="utf-8")
-        Path(tmp, "movie.eng.sub").write_bytes(b"")
+        _write_vobsub(Path(tmp) / "movie.eng.idx", [("--", [(0, 1000, [b"\x01" * 40] * 20)])])
         Path(tmp, "movie.idx").write_text("", encoding="utf-8")            # 짝 .sub 없음
         Path(tmp, "movie.sup").write_bytes(b"PG")                         # 언어 없음 → 화면 언어로 (D158)
         for code in ("tha", "ita", "sdh"):
@@ -3221,7 +3315,7 @@ def _ocr_list_cases(check: Callable[[str, bool, str], None]) -> None:
               and not subs.cast_tracks("u"), f"{got}")
         check("F5-11 영상 옆 .sup·.idx(+.sub)는 외부 그림 자막, 짝 .sub 없는 .idx는 \"읽기 실패\" (D149)",
               got.get("ext:movie.kor.sup") == (True, "변환 전", "ko")
-              and got.get("ext:movie.eng.idx") == (True, "변환 전", "en")
+              and got.get("ext:movie.eng.idx:0") == (True, "변환 전", "en")
               and got.get("ext:movie.idx") == (False, "읽기 실패", "und"), f"{got}")
         check("F5-10 모델 없는 언어(태국어) PGS는 회색 \"이 언어는 변환 못 함\" (D154)",
               got.get("emb:4") == (False, "이 언어는 변환 못 함", "tha"), f"{got}")
@@ -3237,7 +3331,7 @@ def _ocr_list_cases(check: Callable[[str, bool, str], None]) -> None:
 
         calls: list[str] = []
         saved = ocr_mod.convert
-        ocr_mod.convert = lambda path, lang, _p=None: calls.append(f"{path.name} {lang}") or [Cue(1.0, 2.0, "안녕")]
+        ocr_mod.convert = lambda path, lang, _p=None, _i=0: calls.append(f"{path.name} {lang}") or [Cue(1.0, 2.0, "안녕")]
         sup = next(t for t in subs.tracks if t.key == "ext:movie.kor.sup")
         und = next(t for t in subs.tracks if t.key == "ext:movie.sup")
         cache_files = [subs_mod._cache_file(Path(tmp, n), k)

@@ -47,6 +47,7 @@ _LANG = {
     "ja": "ja", "jpn": "ja", "jp": "ja", "japanese": "ja",
     "zh": "zh", "chi": "zh", "zho": "zh", "chs": "zh", "cht": "zh",
     "fr": "fr", "fre": "fr", "fra": "fr", "de": "de", "ger": "de", "deu": "de",
+    "iw": "he", "in": "id",   # DVD에 남은 옛 코드
     "es": "es", "spa": "es", "ru": "ru", "rus": "ru", "russian": "ru",
 }
 _SMI_CLASS_LANG = {"KRCC": "ko", "KOCC": "ko", "KOKRCC": "ko", "ENCC": "en",
@@ -381,7 +382,7 @@ def _external_tracks(video: Path) -> list[SubtitleTrack]:
 
 def _external_images(path: Path, flang: str) -> list[SubtitleTrack]:
     """.sup은 트랙 하나, .idx는 든 언어마다 하나 (D162). 언어는 .idx 안의 정보 → 없으면 파일 이름."""
-    from .ocr import idx_languages   # 순환 import: ocr이 이 모듈의 Cue를 씀
+    from .ocr import idx_languages, is_language   # 순환 import: ocr이 이 모듈의 Cue를 씀
     key = f"ext:{path.name}"
     if path.suffix.lower() != ".idx":
         return [SubtitleTrack(key, path.name, flang, False, external=True, note=_ocr_note(flang), image=True)]
@@ -394,7 +395,8 @@ def _external_images(path: Path, flang: str) -> list[SubtitleTrack]:
         return [SubtitleTrack(key, path.name, flang, False, external=True, note=N_("읽기 실패"), image=True)]
     tracks = []
     for index, code in langs.items():
-        lang = norm_lang(code) if code else flang
+        lang = norm_lang(code)
+        lang = lang if is_language(lang) else flang
         tracks.append(SubtitleTrack(f"{key}:{index}", path.name, lang, False,
                                     external=True, note=_ocr_note(lang), image=True))
     return tracks
@@ -542,7 +544,11 @@ def _ocr_cache(info: MediaInfo, track: SubtitleTrack) -> tuple[Path, int]:
     kind = "ocr" if track.language != "und" else f"ocr-{_ocr_lang('und')}"
     try:
         if track.external:
-            return _cache_file(info.path.parent / track.label, kind), index
+            image = info.path.parent / track.label
+            if image.suffix.lower() == ".idx":     # 그림은 짝 .sub에 있음
+                st = image.with_suffix(".sub").stat()
+                kind += f"|{st.st_size}|{st.st_mtime_ns}"
+            return _cache_file(image, kind), index
         return _cache_file(info.path, kind), index
     except OSError as err:
         raise SubtitleError(f"파일 정보 읽기 실패: {err}") from err   # 로그 전용
@@ -569,11 +575,13 @@ def ocr_track(info: MediaInfo, track: SubtitleTrack, on_progress: ProgressFn | N
             size = 0
         half = (lambda p: on_progress(p // 2)) if on_progress else None
         # 영상도 함께 읽기(버림): m2ts는 고른 트랙만으로 시작 시각을 잡아 첫 자막이 0초로 당겨짐 (R§4 T30)
+        # vob은 첫 자막이 0.5초보다 이르면 전체를 뒤로 미룸 → 끔 (R§4 T32)
+        fmt = ["-avoid_negative_ts", "disabled", "-f", "vob"] if dvd else ["-f", "sup"]
         video = ["-map", f"0:{info.video.index}", "-c:v", "copy", "-f", "null", "-"] if info.video else []
         try:
             _run_with_progress([str(ffmpeg_path()), "-hide_banner", "-nostdin", "-loglevel", "error",
                                 "-nostats", "-progress", "pipe:1", "-y", "-i", str(info.path),
-                                "-map", f"0:{k}", "-c:s", "copy", "-f", "vob" if dvd else "sup", str(image), *video],
+                                "-map", f"0:{k}", "-c:s", "copy", *fmt, str(image), *video],
                                info.duration, half, size)
             if dvd:                              # -f vob 출력은 .sub과 같은 구조, 짝 .idx만 만듦 (D165)
                 try:

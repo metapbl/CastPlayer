@@ -2968,7 +2968,7 @@ def _vobsub_embedded_cases(check: Callable[[str, bool, str], None]) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         idx, video = Path(tmp) / "src.idx", Path(tmp) / "movie.mkv"
         _write_vobsub(idx, [("en", [(700, 1500, [b"\x01" * 40] * 20)]),
-                            ("ko", [(1000, 2500, _text_rows("안녕하세요")), (3000, 4200, _text_rows("반갑습니다"))])])
+                            ("ko", [(0, 1500, _text_rows("안녕하세요")), (3000, 4200, _text_rows("반갑습니다"))])])
         subprocess.run([str(ffmpeg_path()), "-v", "error", "-y", "-f", "lavfi", "-i",
                         "testsrc=size=160x90:rate=24:duration=5", "-i", str(idx), "-map", "0", "-map", "1",
                         "-c:v", "libx264", "-preset", "ultrafast", "-c:s", "copy", str(video)],
@@ -2984,8 +2984,8 @@ def _vobsub_embedded_cases(check: Callable[[str, bool, str], None]) -> None:
             left = [p.name for p in cache.parent.glob(f"{cache.stem}-*")]
         finally:
             cache.unlink(missing_ok=True)
-        check("F5-13 mkv 안 VobSub(두 번째 트랙) → 글자·시작·끝 시각이 원본과 같음, 임시 파일 안 남음 (D161, D165)",
-              _same_cues(cues, [(1.0, 2.5, "안녕하세요"), (3.0, 4.2, "반갑습니다")]) and not left,
+        check("F5-13 mkv 안 VobSub(두 번째 트랙, 첫 자막 0초) → 글자·시작·끝 시각이 원본과 같음, 임시 파일 안 남음 (D161, D165)",
+              _same_cues(cues, [(0.0, 1.5, "안녕하세요"), (3.0, 4.2, "반갑습니다")]) and not left,
               f"{[(t.language, t.note) for t in tracks]}, {cues}, 남음 {left}")
 
         sub = Path(tmp) / "x.sub"
@@ -2994,6 +2994,9 @@ def _vobsub_embedded_cases(check: Callable[[str, bool, str], None]) -> None:
         sub.with_suffix(".idx").write_text(vob_mod.build_idx(b"", whole), encoding="ascii")
         got = convert(sub.with_suffix(".idx"), "ko")
         check("색상표가 없는 VobSub(mpg 등)도 변환됨", _same_cues(got, [(1.0, 2.5, "안녕하세요")]), f"{got}")
+        heads = [b"Palette:\t000000, ffffff\0", b"  palette: 000000, ffffff\r", b"size: 1x1\rpalette:000000, ffffff\r"]
+        found = [vob_mod.build_idx(h, whole).lower().count("ffffff") for h in heads]
+        check("색상표 줄은 대문자·탭·앞 공백·끝 NUL·CR 줄바꿈이어도 찾음 (D165)", found == [1, 1, 1], f"{found}")
         why = []
         for name, data in (("잘림", whole[:len(whole) // 2]), ("빈 파일", b""), ("엉뚱한 내용", bytes(range(256)) * 20),
                            ("머리만", whole[:20])):
@@ -3035,8 +3038,21 @@ def _vobsub_idx_cases(check: Callable[[str, bool, str], None]) -> None:
               f"{got.get('ext:movie.jpn.idx:0')}")
         check("언어가 하나도 없거나 짝 .sub이 없는 .idx는 \"읽기 실패\" (D162)",
               all(got.get(f"ext:movie.{n}.idx", ("", "", ""))[2] == "읽기 실패" for n in ("empty", "nosub")), f"{got}")
+        odd = Path(tmp) / "odd.kor.idx"
+        _write_vobsub(odd, [(c, [(0, 1000, dot)]) for c in ("??", "un", "pt-BR", "iw", "nb")])
+        odd.write_text(odd.read_text(encoding="utf-8") + "\nid: en, index: 2\ntimestamp: 00:00:00:000, filepos: 000000000\n",
+                       encoding="utf-8")
+        odd_info = MediaInfo(Path(tmp) / "odd.mkv", "matroska,webm", 600.0, v, (), ())
+        langs = [t.language for t in subs_mod.load_subtitles(odd_info).tracks]
+        check("F5-14 .idx의 모르는 언어 코드는 파일 이름의 언어, 옛 코드 iw는 히브리어, 겹친 번호는 앞의 것 (D162)",
+              langs == ["ko", "ko", "pt", "he", "nb"], f"{langs}")
         pick = subs.auto_select("ko")
-        cache = subs_mod._cache_file(idx, "ocr")
+        cache = subs_mod._ocr_cache(info, pick)[0] if pick else idx
+        sub = idx.with_suffix(".sub")
+        os.utime(sub, ns=(1, 1))
+        check("짝 .sub만 바뀌어도 이전 변환 결과를 쓰지 않음 (D155)", pick is not None
+              and subs_mod._ocr_cache(info, pick)[0] != cache, cache.name)
+        cache = subs_mod._ocr_cache(info, pick)[0] if pick else Path(tmp) / "none"
         try:
             cues = subs_mod.ocr_track(info, pick) if pick and pick.key == "ext:movie.idx:1" else []
             after = {t.key: t.note for t in subs_mod.load_subtitles(info).tracks}

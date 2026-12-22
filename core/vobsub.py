@@ -52,8 +52,9 @@ def _starts(sub: bytes) -> list[tuple[int, int]]:
 
 def build_idx(header: bytes, sub: bytes) -> str:
     """꺼낸 .sub과 짝이 되는 .idx. header에서는 색상표 줄만 씀 (원본 .idx의 다른 줄이 섞여 있을 수 있음)."""
-    palette = re.search(r"^palette:[ 0-9a-fA-F,]+$", header.decode("latin-1").replace("\r", ""), re.MULTILINE)
-    lines = [palette.group()] if palette else []
+    palette = re.search(r"^[ \t]*palette:([ \t0-9a-f,]+)", header.decode("latin-1").replace("\r", "\n"),
+                        re.MULTILINE | re.IGNORECASE)
+    lines = [f"palette: {palette[1].strip()}"] if palette else []
     lines.append("id: --, index: 0")
     for ms, pos in _starts(sub):
         lines.append(f"timestamp: {ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d}:{ms % 1000:03d}, "

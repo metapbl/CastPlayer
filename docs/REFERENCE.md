@@ -108,6 +108,7 @@
 | T29 | 빌드 exe에서만 그림 자막 변환 실패(소스 실행은 정상) | PyInstaller가 정적 분석으로 못 찾는 것: babelfish 언어 변환기(등록 정보로 늦게 import), trakit 등이 import 때 읽는 패키지 버전 정보. 또 import 때 끌려오는 쓰지 않는 의존성(pysrt, GPLv3)이 그대로 들어감 | spec에 `collect_submodules('babelfish')`·OCR 패키지 `copy_metadata`·pysrt 빈 대역. 확인은 같은 spec으로 콘솔 exe(`core.ocr.convert`만 부르는 작은 스크립트)를 따로 빌드해 합성 `.sup`를 읽혀 봄. 들어간 패키지는 `build/CastPlayer/Analysis-00.toc`에서 뽑아 라이선스 확인 | D159, 2026-12-21 빌드 |
 | T30 | m2ts에서 꺼낸 PGS가 첫 자막 시각만큼 앞으로 당겨짐 (첫 자막이 이른 파일) | ffmpeg는 MPEG-TS 입력에서 고른 트랙만으로 시작 시각을 다시 잡음 → 자막만 고르면 첫 자막이 0초. mkv는 해당 없음 | 영상 트랙을 `-f null -` 출력으로 함께 읽음 (`ocr_track`) | 2026-12-22 스펙 검토, 합성 m2ts 시작 0·100초 |
 | T31 | 자막 묶음을 새로 만든 뒤 다른 자막이 켜지거나 조절됨 | trackId는 송출 가능한 트랙만 1부터 매겨 추출·변환이 끝날 때마다 바뀜. TV는 마지막 LOAD 때의 번호만 앎 | 켜진 자막은 key로 다시 찾고, TV에는 `_cast_ids`(key → LOAD 때 번호)로 보냄 | 2026-12-22 스펙 검토 |
+| T32 | 꺼낸 VobSub 전체가 최대 0.5초 늦음 (첫 자막이 0.5초보다 이른 파일) | ffmpeg vob 출력이 첫 시각을 0.5초로 맞추려고 전체를 뒤로 미룸 (`-muxpreload`·`-muxdelay 0`으로는 안 꺼짐) | `-avoid_negative_ts disabled` (`ocr_track`) | 2026-12-22 스펙 검토, 첫 자막 0초인 합성 mkv |
 
 ## R§5 환경·도구
 - 개발 환경: Windows 11, PowerShell 7, Python 3.15.1 `.venv`(설계 기준 3.11+), PyChromecast 14.0.10, zeroconf 0.151.5, protobuf 7.36.2, PySide6 6.12.0, charset-normalizer 3.5.2 (2026-10-23 확인). PyInstaller 미설치

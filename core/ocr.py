@@ -64,9 +64,9 @@ def _parse(lang: str) -> Any:
 
 
 def is_language(code: str) -> bool:
-    """파일 이름의 3글자 조각이 언어 코드인지 (sdh·hdr 등은 아님)."""
+    """파일 이름 조각·.idx의 코드가 아는 언어인지 (sdh·hdr·und 등은 아님)."""
     try:
-        return _parse(code.lower()) is not None
+        return code != "und" and _parse(code.lower()) is not None
     except ImportError:
         return False
 
@@ -77,13 +77,15 @@ def can_read(lang: str) -> bool:
 
 
 def idx_languages(path: Path) -> dict[int, str]:
-    """.idx에 든 {트랙 번호: 언어 코드}. 언어가 안 적혔으면 "", 자막 0개인 트랙은 뺌 (D162)."""
+    """.idx에 든 {트랙 번호: 언어 코드}. 언어가 안 적혔으면 "", 자막 0개인 트랙은 뺌 (D162).
+    번호가 겹치면 앞의 것 (pgsrip이 읽는 것과 같게)."""
     try:
         from pgsrip.formats import vobsub
         tracks = vobsub.read_idx(path.read_bytes(), path.name).tracks
     except Exception as err:  # pylint: disable=broad-except  # 신뢰하지 않는 입력, pgsrip 없는 소스 설치
         raise SubtitleError(f".idx 읽기 실패: {path.name} ({err})") from err   # 로그 전용
-    return {t.index: t.language or "" for t in tracks if t.entries}
+    first = {t.index: t for t in reversed(tracks)}
+    return {i: t.language or "" for i, t in sorted(first.items()) if t.entries}
 
 
 def _read_items(path: Path, index: int) -> list[Any]:

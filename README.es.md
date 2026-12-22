@@ -25,7 +25,7 @@
 
 - Abre mp4, mkv, avi, ts, mov y más, y elige un formato que el televisor pueda reproducir. Solo convierte cuando hace falta.
 - La barra de búsqueda del televisor y del PC muestra la duración completa desde el principio, y se puede buscar con el mando del televisor.
-- Selección de pista de audio, subtítulos (srt, smi, ass/ssa, vtt y subtítulos de texto dentro del vídeo), tamaño y sincronía de los subtítulos. Los subtítulos de imagen (PGS dentro del vídeo, .sup/.idx junto a él) se convierten a texto con OCR.
+- Selección de pista de audio, subtítulos (srt, smi, ass/ssa, vtt y subtítulos de texto dentro del vídeo), tamaño y sincronía de los subtítulos. Los subtítulos de imagen (PGS o VobSub dentro del vídeo, .sup/.idx junto a él) se convierten a texto con OCR.
 - Si la red se corta un rato (por ejemplo, al desconectar y volver a conectar el cable), la reproducción continúa donde estaba sin que tengas que hacer nada.
 - La interfaz está disponible en English, 한국어, 简体中文, 日本語, Español y Русский.
 
@@ -116,7 +116,7 @@ El audio se envía tal cual si es AAC; cualquier otro se convierte a AAC de 2 ca
 
 ## Limitaciones
 
-- Los subtítulos de imagen se convierten a texto con OCR la primera vez que se seleccionan, también de forma automática (alrededor de un minuto por película, en segundo plano mientras se reproduce). A veces hay letras erróneas y los puntos suspensivos (…) suelen perderse. Los subtítulos VobSub y DVB dentro del vídeo no son compatibles y aparecen en gris. Los modelos incluidos leen los seis idiomas de la interfaz; otras escrituras (p. ej., tailandés) muestran "No se puede convertir este idioma".
+- Los subtítulos de imagen se convierten a texto con OCR la primera vez que se seleccionan, también de forma automática (alrededor de un minuto por película, en segundo plano mientras se reproduce). A veces hay letras erróneas y los puntos suspensivos (…) suelen perderse. Los subtítulos DVB dentro del vídeo no son compatibles y aparecen en gris. Los modelos incluidos leen los seis idiomas de la interfaz; otras escrituras (p. ej., tailandés) muestran "No se puede convertir este idioma".
 - Solo se usa el Default Media Receiver del Chromecast. Al detener se cierra solo esa aplicación, así que las demás (como YouTube) no se tocan. Sin embargo, si envías un vídeo mientras se reproduce YouTube, este lo reemplaza, de modo que al detener el televisor vuelve a la pantalla de inicio.
 
 ## Archivos

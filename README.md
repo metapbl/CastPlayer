@@ -23,7 +23,7 @@
 
 - Opens mp4, mkv, avi, ts, mov and more, and picks a form the TV can play. It converts only when needed.
 - The seek bar on both the TV and the PC shows the full length from the start, and you can seek with the TV remote.
-- Audio track selection, subtitles (srt, smi, ass/ssa, vtt, and text subtitles inside the video), subtitle size and sync. Image subtitles (PGS inside the video, .sup/.idx next to it) are converted to text with OCR.
+- Audio track selection, subtitles (srt, smi, ass/ssa, vtt, and text subtitles inside the video), subtitle size and sync. Image subtitles (PGS or VobSub inside the video, .sup/.idx next to it) are converted to text with OCR.
 - If the network drops for a while (such as unplugging and replugging the cable), playback resumes where it was without you touching anything.
 - The interface is available in English, 한국어, 简体中文, 日本語, Español and Русский.
 
@@ -114,7 +114,7 @@ Audio is sent as is when it is AAC; anything else is converted to 2-channel AAC.
 
 ## Limitations
 
-- Image subtitles are converted to text with OCR the first time one is selected, automatically or by you (about a minute for a feature film, in the background while it plays). Letters are occasionally wrong and ellipses (…) are often dropped. VobSub and DVB subtitles inside a video are not supported and appear greyed out. The bundled models read the six UI languages; other scripts (e.g. Thai) show "Cannot convert this language".
+- Image subtitles are converted to text with OCR the first time one is selected, automatically or by you (about a minute for a feature film, in the background while it plays). Letters are occasionally wrong and ellipses (…) are often dropped. DVB subtitles inside a video are not supported and appear greyed out. The bundled models read the six UI languages; other scripts (e.g. Thai) show "Cannot convert this language".
 - Only the Chromecast's Default Media Receiver is used. Stopping closes only that app, so other apps (such as YouTube) are left alone. However, casting a video while YouTube is playing replaces YouTube, so after you stop, the TV returns to its home screen.
 
 ## Files

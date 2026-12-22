@@ -3115,7 +3115,7 @@ def _ocr_text_cases(check: Callable[[str, bool, str], None]) -> None:
     from core.probe import SubtitleStream
     from core.subtitles import SubtitleError
     v = VideoStream(0, "h264", "High", 41, 1920, 1080, "yuv420p", Fraction(24), "avc1")
-    gate, ocr_calls, fail = threading.Event(), [], [False]
+    gate, played, ocr_calls, fail = threading.Event(), threading.Event(), [], [False]
 
     def slow(_info, streams, on_progress=None):
         while not gate.wait(0.02):
@@ -3124,6 +3124,7 @@ def _ocr_text_cases(check: Callable[[str, bool, str], None]) -> None:
         return {s.index: [Cue(1.0, 2.0, "hello")] for s in streams}
 
     def fake_ocr(_info, track, _p=None):
+        played.wait(2.0)        # 늘 재생 요청 뒤에 끝남 (먼저 끝나면 다시 불러올 것이 없어 요청이 1번)
         ocr_calls.append(track.key)
         if fail[0]:
             raise SubtitleError("시험 실패")   # 로그 전용
@@ -3142,6 +3143,7 @@ def _ocr_text_cases(check: Callable[[str, bool, str], None]) -> None:
         try:
             def run(manual: bool, fail_it: bool):
                 gate.clear()
+                played.clear()
                 ocr_calls.clear()
                 fail[0] = fail_it
                 cm = _FakeCM()
@@ -3151,6 +3153,7 @@ def _ocr_text_cases(check: Callable[[str, bool, str], None]) -> None:
                     item.subtitle_key = "off"
                 ctrl.load(item)
                 ctrl.play(0.0)
+                played.set()
                 if manual:
                     ctrl.select_subtitle(2)
                 _until(lambda: ctrl._ocr_job is None and (fail_it or len(cm.loads) == 2), 2.0)

@@ -15,7 +15,7 @@
 <p align="center">
   <a href="https://github.com/metapbl/CastPlayer/releases"><img alt="Release" src="https://img.shields.io/github/v/release/metapbl/CastPlayer?style=flat-square"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square"></a>
-  <a href="#从源码运行"><img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white"></a>
+  <a href="#从源码运行"><img alt="Python 3.13" src="https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square&logo=python&logoColor=white"></a>
   <a href="#系统要求"><img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-0078D4?style=flat-square"></a>
 </p>
 
@@ -25,7 +25,7 @@
 
 - 可打开 mp4、mkv、avi、ts、mov 等格式，并选择电视能播放的形式发送。仅在需要时才转换。
 - 电视和 PC 两边的进度条从一开始就显示完整时长，也可以用电视遥控器跳转。
-- 选择音轨，字幕（srt、smi、ass/ssa、vtt 以及视频内的文本字幕），调整字幕大小和同步。
+- 选择音轨，字幕（srt、smi、ass/ssa、vtt 以及视频内的文本字幕），调整字幕大小和同步。图像字幕（视频内的 PGS、放在旁边的 .sup/.idx）会用 OCR 转换为文字发送。
 - 网络短暂中断时（例如拔掉网线再插上），无需任何操作即可从原位置继续播放。
 - 界面支持 English、한국어、简体中文、日本語、Español 和 Русский。
 
@@ -64,11 +64,13 @@
 
 ### 从源码运行
 
-需要 Python 3.11 或更高版本。
+需要 Python 3.13。`pgsrip` 和 `--fetch` 这两行会安装字幕 OCR 库（不含 opencv-python），并把模型下载到 `models\`。
 
 ```
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\pip install --no-deps pgsrip==0.4.0
+.venv\Scripts\python -m core.ocr --fetch
 .venv\Scripts\python main.py
 ```
 
@@ -114,7 +116,7 @@ python -m venv .venv
 
 ## 限制
 
-- 不支持图像字幕（PGS、VobSub），它们在列表中显示为灰色。
+- 图像字幕在第一次选择时用 OCR 转换为文字（一部电影约一分钟，播放时在后台进行）。偶尔会认错字，省略号（…）常会丢失。视频内的 VobSub、DVB 字幕不受支持，显示为灰色。随附模型可识别六种界面语言，其他文字（如泰语）显示"无法转换此语言"。
 - 只使用 Chromecast 的默认媒体接收器。停止时只关闭该应用，不影响其他应用（如 YouTube）。但如果在播放 YouTube 时用本程序投放视频，会取代 YouTube，因此停止后电视会回到主屏幕。
 
 ## 文件位置
@@ -123,7 +125,7 @@ python -m venv .venv
 
 - `config.json` — 上次的设备、音量、字幕大小、语言等设置（可用 `server_port` 更改端口）
 - `logs\castplayer.log` — 日志。默认不记录，在 **选项 → 记录日志** 中开启。每次运行重新写入（每个 1 MB，最多 4 个）。在终端中加 `-v` 运行时，仅本次运行写入详细（DEBUG）日志
-- `cache\` — 字幕缓存，程序关闭时删除（也可用 **选项 → 清除缓存…** 清除）
+- `cache\` — 字幕缓存（包括转换后的图像字幕），程序关闭时删除（也可用 **选项 → 清除缓存…** 清除）
 
 ## 问题与贡献
 

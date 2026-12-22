@@ -15,7 +15,7 @@
 <p align="center">
   <a href="https://github.com/metapbl/CastPlayer/releases"><img alt="Release" src="https://img.shields.io/github/v/release/metapbl/CastPlayer?style=flat-square"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square"></a>
-  <a href="#desde-el-código-fuente"><img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white"></a>
+  <a href="#desde-el-código-fuente"><img alt="Python 3.13" src="https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square&logo=python&logoColor=white"></a>
   <a href="#requisitos"><img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-0078D4?style=flat-square"></a>
 </p>
 
@@ -25,7 +25,7 @@
 
 - Abre mp4, mkv, avi, ts, mov y más, y elige un formato que el televisor pueda reproducir. Solo convierte cuando hace falta.
 - La barra de búsqueda del televisor y del PC muestra la duración completa desde el principio, y se puede buscar con el mando del televisor.
-- Selección de pista de audio, subtítulos (srt, smi, ass/ssa, vtt y subtítulos de texto dentro del vídeo), tamaño y sincronía de los subtítulos.
+- Selección de pista de audio, subtítulos (srt, smi, ass/ssa, vtt y subtítulos de texto dentro del vídeo), tamaño y sincronía de los subtítulos. Los subtítulos de imagen (PGS dentro del vídeo, .sup/.idx junto a él) se convierten a texto con OCR.
 - Si la red se corta un rato (por ejemplo, al desconectar y volver a conectar el cable), la reproducción continúa donde estaba sin que tengas que hacer nada.
 - La interfaz está disponible en English, 한국어, 简体中文, 日本語, Español y Русский.
 
@@ -64,11 +64,13 @@ El televisor obtiene el vídeo del puerto 8765 del PC.
 
 ### Desde el código fuente
 
-Requiere Python 3.11 o posterior.
+Requiere Python 3.13. Las líneas de `pgsrip` y `--fetch` instalan la biblioteca de OCR de subtítulos (sin opencv-python) y descargan sus modelos en `models\`.
 
 ```
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\pip install --no-deps pgsrip==0.4.0
+.venv\Scripts\python -m core.ocr --fetch
 .venv\Scripts\python main.py
 ```
 
@@ -114,7 +116,7 @@ El audio se envía tal cual si es AAC; cualquier otro se convierte a AAC de 2 ca
 
 ## Limitaciones
 
-- Los subtítulos de imagen (PGS, VobSub) no son compatibles. Aparecen en gris en la lista.
+- Los subtítulos de imagen se convierten a texto con OCR la primera vez que se eligen (alrededor de un minuto por película, en segundo plano mientras se reproduce). A veces hay letras erróneas y los puntos suspensivos (…) suelen perderse. Los subtítulos VobSub y DVB dentro del vídeo no son compatibles y aparecen en gris. Los modelos incluidos leen los seis idiomas de la interfaz; otras escrituras (p. ej., tailandés) muestran "No se puede convertir este idioma".
 - Solo se usa el Default Media Receiver del Chromecast. Al detener se cierra solo esa aplicación, así que las demás (como YouTube) no se tocan. Sin embargo, si envías un vídeo mientras se reproduce YouTube, este lo reemplaza, de modo que al detener el televisor vuelve a la pantalla de inicio.
 
 ## Archivos
@@ -123,7 +125,7 @@ Se crean junto al ejecutable (o a la carpeta del código fuente):
 
 - `config.json` — último dispositivo, volumen, tamaño de subtítulos, idioma y otros ajustes (el puerto se cambia con `server_port`)
 - `logs\castplayer.log` — registro. Desactivado por defecto; actívalo con **Opciones → Registro**. Se escribe de nuevo en cada ejecución (1 MB cada uno, hasta 4 archivos). Al ejecutar desde una terminal con `-v` se escribe un registro detallado (DEBUG) solo en esa ejecución
-- `cache\` — caché de subtítulos; se borra al cerrar la aplicación (o con **Opciones → Vaciar caché…**)
+- `cache\` — caché de subtítulos, incluidos los subtítulos de imagen convertidos; se borra al cerrar la aplicación (o con **Opciones → Vaciar caché…**)
 
 ## Problemas y contribuciones
 

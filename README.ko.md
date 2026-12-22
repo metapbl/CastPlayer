@@ -15,7 +15,7 @@
 <p align="center">
   <a href="https://github.com/metapbl/CastPlayer/releases"><img alt="Release" src="https://img.shields.io/github/v/release/metapbl/CastPlayer?style=flat-square"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square"></a>
-  <a href="#소스에서-실행"><img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white"></a>
+  <a href="#소스에서-실행"><img alt="Python 3.13" src="https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square&logo=python&logoColor=white"></a>
   <a href="#요구-사항"><img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-0078D4?style=flat-square"></a>
 </p>
 
@@ -25,7 +25,7 @@
 
 - mp4, mkv, avi, ts, mov 등을 열면 TV가 재생할 수 있는 형태를 골라 보냅니다. 필요할 때만 변환합니다.
 - TV와 PC 양쪽 탐색 바가 처음부터 전체 길이를 보이고, TV 리모컨으로도 탐색할 수 있습니다.
-- 음성 트랙 선택, 자막(srt, smi, ass/ssa, vtt, 영상에 들어 있는 텍스트 자막), 자막 크기·싱크 조절.
+- 음성 트랙 선택, 자막(srt, smi, ass/ssa, vtt, 영상에 들어 있는 텍스트 자막), 자막 크기·싱크 조절. 그림 자막(영상 안의 PGS, 옆에 둔 .sup/.idx)은 OCR로 글자로 바꿔 보냅니다.
 - 네트워크가 잠시 끊겨도(랜선을 뽑았다 꽂는 정도) 손대지 않으면 그 자리에서 이어 재생합니다.
 - 화면은 English, 한국어, 简体中文, 日本語, Español, Русский로 쓸 수 있습니다.
 
@@ -64,11 +64,13 @@ TV가 PC의 포트 8765로 동영상을 받아 갑니다.
 
 ### 소스에서 실행
 
-Python 3.11 이상이 필요합니다.
+Python 3.13이 필요합니다. `pgsrip` 줄과 `--fetch` 줄은 자막 OCR 라이브러리를 opencv-python 없이 설치하고 모델을 `models\`에 받습니다.
 
 ```
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\pip install --no-deps pgsrip==0.4.0
+.venv\Scripts\python -m core.ocr --fetch
 .venv\Scripts\python main.py
 ```
 
@@ -114,7 +116,7 @@ python -m venv .venv
 
 ## 한계
 
-- 그림으로 된 자막(PGS, VobSub)은 지원하지 않습니다. 목록에 회색으로 보입니다.
+- 그림 자막은 처음 고를 때 OCR로 글자로 바꿉니다(영화 한 편에 1분 안팎, 재생하면서 뒤에서). 글자가 가끔 틀리고 말줄임표(…)는 자주 빠집니다. 영상 안에 든 VobSub·DVB 자막은 지원하지 않아 회색으로 보입니다. 동봉 모델은 화면 언어 6개를 읽고, 그 밖의 문자(태국어 등)는 "이 언어는 변환 못 함"으로 보입니다.
 - Chromecast의 기본 미디어 수신 앱만 씁니다. 정지하면 그 앱만 종료하므로 다른 앱(유튜브 등)은 건드리지 않습니다. 다만 유튜브를 보던 중에 이 프로그램으로 동영상을 보내면 유튜브 자리를 대신하므로, 정지한 뒤에는 TV 홈 화면으로 돌아갑니다.
 
 ## 파일 위치
@@ -123,7 +125,7 @@ python -m venv .venv
 
 - `config.json` — 마지막 기기, 볼륨, 자막 크기, 언어 등 설정 (`server_port`로 포트 변경 가능)
 - `logs\castplayer.log` — 로그. 기본은 남기지 않고, **옵션 → 로그 기록**을 켜면 남깁니다. 실행할 때마다 새로 씁니다 (1MB씩 최대 4개). 터미널에서 `-v`를 붙여 실행하면 이번 실행만 자세한(DEBUG) 로그를 남깁니다
-- `cache\` — 자막 캐시. 프로그램을 끄면 지워짐 (**옵션 → 캐시 비우기…**로도 지움)
+- `cache\` — 자막 캐시(변환한 그림 자막 포함). 프로그램을 끄면 지워짐 (**옵션 → 캐시 비우기…**로도 지움)
 
 ## 이슈와 기여
 

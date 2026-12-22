@@ -46,7 +46,7 @@ Status: approved (2026-12-21) | 단계: 5 확정 | 갱신: 2026-12-21
 - 커스텀 수신 앱은 쓸 수 없다 → 기본 미디어 수신기(CC1AD845)만 [X] C §4 (D035)
 - Windows 11 공식 지원, Windows 10은 "동작할 수 있으나 미시험" [U] (D040)
 - 오픈소스, MIT 라이선스(저작권자 META PUBLIC), GitHub 공개 [U] (D039, D040)
-- 의존성 라이선스: pychromecast·casttube·ifaddr·charset-normalizer MIT, protobuf BSD-3, zeroconf LGPL-2.1+, PySide6 LGPL-3.0 → exe 배포 시 LGPL 고지 필요 [X] (Q018). OCR: pgsrip·onnxruntime MIT, RapidOCR·opencv-python-headless·PP-OCR 모델 Apache-2.0 → THIRD_PARTY_NOTICES에 추가 [X] (D146)
+- 의존성 라이선스: pychromecast·casttube·ifaddr·charset-normalizer MIT, protobuf BSD-3, zeroconf LGPL-2.1+, PySide6 LGPL-3.0 → exe 배포 시 LGPL 고지 필요 [X] (Q018). OCR: pgsrip·onnxruntime MIT, RapidOCR·opencv-python-headless·PP-OCR 모델 Apache-2.0 → THIRD_PARTY_NOTICES에 추가 [X] (D146). pgsrip·cleanit이 import 때 불러오는 pysrt는 GPLv3라 배포본에는 넣지 않고 이름만 있는 빈 대역(`tools/build_stubs/pysrt.py`)으로 바꾼다. 쓰지 않는 SRT 쓰기 기능용 [U] (D159)
 - ffmpeg·ffprobe: 일반적으로 쓰이는 빌드가 GPL(현재 개발 환경도 GPLv3) → 배포물에 넣지 않는다 [U] (D042)
 - 이슈·PR은 받되 응답 보장 없음 [U] (D044)
 - 공개 저장소에 개인 정보(사설 IP, 기기 이름, 사용자 경로)와 시험 영상 파일 이름을 남기지 않는다 [AI] (Q020 승인) → 공개 직전 히스토리 새로 시작, `docs/legacy/` 로컬 보관, 문서는 예시값 [U] (D041)
@@ -337,3 +337,4 @@ Status: approved (2026-12-21) | 단계: 5 확정 | 갱신: 2026-12-21
 | 2026-12-21 | 그림 자막(PGS, 외부 .sup·.idx)을 RapidOCR로 글자로 바꿔 송출(D007 대체), 자동 선택 순서, 컨테이너 안 VobSub는 지원 안 함 유지, Python 3.13, 모델 동봉, F5-2 고침·F5-8~12 추가 | D146~D156 |
 | 2026-12-21 | 전체 테스트 기준 20초 → 25초 (OCR 모델 시험) | D157 |
 | 2026-12-21 | 언어 정보 없는 그림 자막은 화면 언어 모델로 변환 | D158 |
+| 2026-12-21 | 배포본에서 pysrt(GPLv3)를 빈 대역으로 바꿈 | D159 |

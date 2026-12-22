@@ -105,6 +105,7 @@
 | T26 | 랜선을 다시 꽂은 뒤 재생하면 TV가 PC에 첫 요청을 보내기까지 늘 약 21초 (옛 T12·O103의 22초) | 랜선이 빠지면 Windows가 PC 쪽 TCP 연결을 지움(RST는 경로 없음으로 못 나감). 다시 꽂은 뒤 TV가 쌓아 둔 옛 연결로 요청을 보내면 PC가 응답 없이 버림(DropReason "transport endpoint was not found"). TV는 연결마다 약 10초 재전송하다 포기, 옛 연결 2개 × 10초 뒤 새 연결은 즉시 성공 (2026-11-25 pktmon, 6회 모두 21.2~21.7초) | 모든 응답에 `Connection: close` — TV가 연결을 쌓아 두지 않음 | D135 |
 | T27 | 상태 표시줄 문구 폭 시험이 실제와 다름 — 화면 없는 시험에서 영문이 실제의 2배 넘게 넓게 재짐 | 화면 없는 Qt(`QT_QPA_PLATFORM=offscreen`)에는 Windows 글꼴이 없어 "Sans Serif" 대체 글꼴로 잼 (2026-12-02) | 글자 폭 시험은 `windows` 플랫폼 하위 프로세스에서 창을 띄우지 않고 잰다(`tools/cast_test.py > _notice_widths`). 언어마다 창 하나를 다시 써서 시간을 줄임 | D141 |
 | T28 | Arche 2.0에서 카드를 @base로 칠하면 라이트에서 켜진 버튼이 회색으로 채워져 꺼진 버튼처럼 보임. 화면에 띄우지 않고 찍은 라이트 창은 메뉴바 글자가 흐림 | 테마가 버튼 바탕을 @surface(라이트 #f0f0f0)로 칠하고, Windows 스타일은 비활성 창 메뉴바 글자를 흐리게 그림 (2026-12-02) | 버튼이 놓이는 카드는 @surface 유지. 메뉴바 색은 `activateWindow()` 한 창으로 확인 | D142 |
+| T29 | 빌드 exe에서만 그림 자막 변환 실패(소스 실행은 정상) | PyInstaller가 정적 분석으로 못 찾는 것: babelfish 언어 변환기(등록 정보로 늦게 import), trakit 등이 import 때 읽는 패키지 버전 정보. 또 import 때 끌려오는 쓰지 않는 의존성(pysrt, GPLv3)이 그대로 들어감 | spec에 `collect_submodules('babelfish')`·OCR 패키지 `copy_metadata`·pysrt 빈 대역. 확인은 같은 spec으로 콘솔 exe(`core.ocr.convert`만 부르는 작은 스크립트)를 따로 빌드해 합성 `.sup`를 읽혀 봄. 들어간 패키지는 `build/CastPlayer/Analysis-00.toc`에서 뽑아 라이선스 확인 | D159, 2026-12-21 빌드 |
 
 ## R§5 환경·도구
 - 개발 환경: Windows 11, PowerShell 7, Python 3.15.1 `.venv`(설계 기준 3.11+), PyChromecast 14.0.10, zeroconf 0.151.5, protobuf 7.36.2, PySide6 6.12.0, charset-normalizer 3.5.2 (2026-10-23 확인). PyInstaller 미설치

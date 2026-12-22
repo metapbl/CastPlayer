@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://github.com/metapbl/CastPlayer/releases"><img alt="Release" src="https://img.shields.io/github/v/release/metapbl/CastPlayer?style=flat-square"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square"></a>
-  <a href="#from-source"><img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white"></a>
+  <a href="#from-source"><img alt="Python 3.13" src="https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square&logo=python&logoColor=white"></a>
   <a href="#requirements"><img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-0078D4?style=flat-square"></a>
 </p>
 
@@ -23,7 +23,7 @@
 
 - Opens mp4, mkv, avi, ts, mov and more, and picks a form the TV can play. It converts only when needed.
 - The seek bar on both the TV and the PC shows the full length from the start, and you can seek with the TV remote.
-- Audio track selection, subtitles (srt, smi, ass/ssa, vtt, and text subtitles inside the video), subtitle size and sync.
+- Audio track selection, subtitles (srt, smi, ass/ssa, vtt, and text subtitles inside the video), subtitle size and sync. Image subtitles (PGS inside the video, .sup/.idx next to it) are converted to text with OCR.
 - If the network drops for a while (such as unplugging and replugging the cable), playback resumes where it was without you touching anything.
 - The interface is available in English, 한국어, 简体中文, 日本語, Español and Русский.
 
@@ -62,11 +62,13 @@ The TV fetches the video from port 8765 on the PC.
 
 ### From source
 
-Requires Python 3.11 or later.
+Requires Python 3.13. The `pgsrip` and `--fetch` lines install the subtitle OCR library (without opencv-python) and download its models into `models\`.
 
 ```
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\pip install --no-deps pgsrip==0.4.0
+.venv\Scripts\python -m core.ocr --fetch
 .venv\Scripts\python main.py
 ```
 
@@ -112,7 +114,7 @@ Audio is sent as is when it is AAC; anything else is converted to 2-channel AAC.
 
 ## Limitations
 
-- Image-based subtitles (PGS, VobSub) are not supported. They appear greyed out in the list.
+- Image subtitles are converted to text with OCR the first time you pick one (about a minute for a feature film, in the background while it plays). Letters are occasionally wrong and ellipses (…) are often dropped. VobSub and DVB subtitles inside a video are not supported and appear greyed out. The bundled models read the six UI languages; other scripts (e.g. Thai) show "Cannot convert this language".
 - Only the Chromecast's Default Media Receiver is used. Stopping closes only that app, so other apps (such as YouTube) are left alone. However, casting a video while YouTube is playing replaces YouTube, so after you stop, the TV returns to its home screen.
 
 ## Files
@@ -121,7 +123,7 @@ These are created next to the executable (or the source folder):
 
 - `config.json` — last device, volume, subtitle size, language and other settings (change the port with `server_port`)
 - `logs\castplayer.log` — log. Off by default; turn it on with **Options → Logging**. It starts fresh on every run (1 MB each, up to 4 files). Running from a terminal with `-v` writes a detailed (DEBUG) log for that run only
-- `cache\` — subtitle cache, deleted when the app closes (or with **Options → Clear cache…**)
+- `cache\` — subtitle cache, including converted image subtitles; deleted when the app closes (or with **Options → Clear cache…**)
 
 ## Issues and contributions
 

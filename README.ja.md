@@ -15,7 +15,7 @@
 <p align="center">
   <a href="https://github.com/metapbl/CastPlayer/releases"><img alt="Release" src="https://img.shields.io/github/v/release/metapbl/CastPlayer?style=flat-square"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square"></a>
-  <a href="#ソースから実行"><img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white"></a>
+  <a href="#ソースから実行"><img alt="Python 3.13" src="https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square&logo=python&logoColor=white"></a>
   <a href="#動作環境"><img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-0078D4?style=flat-square"></a>
 </p>
 
@@ -25,7 +25,7 @@
 
 - mp4、mkv、avi、ts、mov などを開くと、テレビが再生できる形式を選んで送ります。変換は必要なときだけ行います。
 - テレビと PC の両方のシークバーに最初から全体の長さが表示され、テレビのリモコンでもシークできます。
-- 音声トラックの選択、字幕（srt、smi、ass/ssa、vtt、動画内のテキスト字幕）、字幕のサイズと同期の調整。
+- 音声トラックの選択、字幕（srt、smi、ass/ssa、vtt、動画内のテキスト字幕）、字幕のサイズと同期の調整。画像字幕（動画内の PGS、横に置いた .sup/.idx）は OCR で文字に変換して送ります。
 - ネットワークがしばらく切れても（LAN ケーブルを抜いて挿し直す程度）、何もしなくてもその位置から再生を続けます。
 - 画面は English、한국어、简体中文、日本語、Español、Русский で使えます。
 
@@ -64,11 +64,13 @@ ffmpeg は、まず `CastPlayer.exe` の隣の `bin\` フォルダー（`bin\ffm
 
 ### ソースから実行
 
-Python 3.11 以降が必要です。
+Python 3.13 が必要です。`pgsrip` と `--fetch` の行は字幕 OCR ライブラリを opencv-python なしでインストールし、モデルを `models\` にダウンロードします。
 
 ```
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\pip install --no-deps pgsrip==0.4.0
+.venv\Scripts\python -m core.ocr --fetch
 .venv\Scripts\python main.py
 ```
 
@@ -114,7 +116,7 @@ python -m venv .venv
 
 ## 制限
 
-- 画像の字幕（PGS、VobSub）には対応していません。一覧ではグレーで表示されます。
+- 画像字幕は最初に選んだときに OCR で文字に変換します（映画 1 本で 1 分前後、再生しながら裏で）。ときどき文字を読み違え、三点リーダー（…）はよく抜けます。動画内の VobSub・DVB 字幕には対応しておらず、グレーで表示されます。同梱モデルは画面の 6 言語を読めます。ほかの文字（タイ語など）は「この言語は変換できません」と表示されます。
 - Chromecast の Default Media Receiver だけを使います。停止するとそのアプリだけを終了するので、ほかのアプリ（YouTube など）には影響しません。ただし、YouTube の再生中にこのアプリで動画を送ると YouTube と置き換わるため、停止後はテレビのホーム画面に戻ります。
 
 ## ファイルの場所
@@ -123,7 +125,7 @@ python -m venv .venv
 
 - `config.json` — 前回のデバイス、音量、字幕サイズ、言語などの設定（`server_port` でポートを変更可能）
 - `logs\castplayer.log` — ログ。既定では書き出さず、**オプション → ログを記録** をオンにすると書き出します。起動のたびに新しく書きます（1 MB ずつ最大 4 個）。ターミナルから `-v` を付けて実行すると、その実行だけ詳細な（DEBUG）ログを書き出します
-- `cache\` — 字幕のキャッシュ。アプリを閉じると削除（**オプション → キャッシュを消去…** でも消去）
+- `cache\` — 字幕のキャッシュ（変換した画像字幕を含む）。アプリを閉じると削除（**オプション → キャッシュを消去…** でも消去）
 
 ## 問題報告と貢献
 

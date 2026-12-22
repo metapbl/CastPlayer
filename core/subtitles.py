@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import codecs
+import contextlib
 import hashlib
 import html
 import json
@@ -335,9 +336,12 @@ def find_external(video: Path) -> list[Path]:
 
 def _file_lang(video: Path, path: Path) -> str:
     """'영화.kor.srt' → ko. 이름 뒤쪽 조각부터 언어 코드를 찾음."""
+    from .ocr import is_language   # 순환 import: ocr이 이 모듈의 Cue를 씀
     for part in reversed(path.stem[len(video.stem):].strip(".").split(".")):
-        # 파일 이름의 모르는 3글자 조각(sdh, hdr 등)은 언어로 보지 않음
-        lang = norm_lang(part) if len(part) != 3 or part.lower() in _LANG else "und"
+        # 파일 이름의 모르는 3글자 조각(sdh, hdr 등)은 언어로 보지 않음. 그림 자막은 OCR 모델을 고르려고 더 넓게 봄 (D154)
+        known = len(part) != 3 or part.lower() in _LANG or (
+            path.suffix.lower() in IMAGE_SUB_EXTS and is_language(part))
+        lang = norm_lang(part) if known else "und"
         if lang != "und":
             return lang
     return "und"
@@ -412,20 +416,16 @@ def _run_with_progress(cmd: list[str], duration: float,
     drain = threading.Thread(target=_drain, args=(proc.stderr, tail),
                              name="sub-stderr", daemon=True)
     drain.start()
-    last = -1
     try:
         for raw in proc.stdout:
             line = raw.decode("ascii", "replace").strip()
-            if not (line.startswith("out_time_us=") and on_progress and duration > 0):
+            if not (line.startswith("out_time_us=") and on_progress):
                 continue
             try:
                 us = int(line.split("=", 1)[1])
             except ValueError:
-                continue                       # N/A
-            pct = progress_pct(us / 1e6, duration, read_bytes(proc), size)
-            if pct != last:
-                last = pct
-                on_progress(pct)
+                us = 0                         # N/A: 첫 자막 전. 읽은 양만으로 알림
+            on_progress(progress_pct(us / 1e6, duration, read_bytes(proc), size))   # 값이 같아도 불러 취소를 봄 (F5-9)
     except BaseException:
         proc.kill()                            # 취소 등: 끝까지 읽지 않고 바로 멈춤 (D099)
         raise
@@ -517,10 +517,12 @@ def _ocr_note(lang: str) -> str:
 
 def _ocr_cache(info: MediaInfo, track: SubtitleTrack) -> tuple[Path, int]:
     """(캐시 파일, 키). 내장은 영상 파일·스트림 번호, 외부는 그림 자막 파일 기준 (D155)."""
+    # 언어 정보가 없으면 결과가 화면 언어에 달림 (D158)
+    kind = "ocr" if track.language != "und" else f"ocr-{_ocr_lang('und')}"
     try:
         if track.external:
-            return _cache_file(info.path.parent / track.label, "ocr"), 0
-        return _cache_file(info.path, "ocr"), int(track.key.removeprefix("emb:"))
+            return _cache_file(info.path.parent / track.label, kind), 0
+        return _cache_file(info.path, kind), int(track.key.removeprefix("emb:"))
     except OSError as err:
         raise SubtitleError(f"파일 정보 읽기 실패: {err}") from err   # 로그 전용
 
@@ -537,20 +539,23 @@ def ocr_track(info: MediaInfo, track: SubtitleTrack, on_progress: ProgressFn | N
         cues = ocr.convert(info.path.parent / track.label, lang, on_progress)
     else:
         cf.parent.mkdir(parents=True, exist_ok=True)
-        sup = cf.with_suffix(".sup")
+        sup = cf.with_name(f"{cf.stem}-{threading.get_ident()}.sup")   # 취소 중인 앞 변환과 겹치지 않게
         try:
             size = info.path.stat().st_size
         except OSError:
             size = 0
         half = (lambda p: on_progress(p // 2)) if on_progress else None
+        # 영상도 함께 읽기(버림): m2ts는 고른 트랙만으로 시작 시각을 잡아 첫 자막이 0초로 당겨짐 (R§4 T30)
+        video = ["-map", f"0:{info.video.index}", "-c:v", "copy", "-f", "null", "-"] if info.video else []
         try:
             _run_with_progress([str(ffmpeg_path()), "-hide_banner", "-nostdin", "-loglevel", "error",
                                 "-nostats", "-progress", "pipe:1", "-y", "-i", str(info.path),
-                                "-map", f"0:{k}", "-c:s", "copy", "-f", "sup", str(sup)],
+                                "-map", f"0:{k}", "-c:s", "copy", "-f", "sup", str(sup), *video],
                                info.duration, half, size)
             cues = ocr.convert(sup, lang, (lambda p: on_progress(50 + p // 2)) if on_progress else None)
         finally:
-            sup.unlink(missing_ok=True)
+            with contextlib.suppress(OSError):   # 못 지워도 변환 결과는 씀, 종료 때 cache/째 지움
+                sup.unlink(missing_ok=True)
     cached[k] = cues
     _write_cache(cf, cached)
     return cues
@@ -596,6 +601,11 @@ class SubtitleSet:
         new = SubtitleSet(_number(tracks))
         new.copy_delays(self)
         return new
+
+    def with_images(self, old: SubtitleSet) -> SubtitleSet:
+        """텍스트 자막 추출이 끝난 새 묶음에 그림 자막의 상태·변환 결과를 이전 묶음에서 옮김."""
+        kept = {t.key: t for t in old.tracks if t.image}
+        return SubtitleSet(_number([replace(kept.get(t.key, t)) for t in self.tracks]))
 
     def delay(self, track_id: int) -> float:
         with self._lock:

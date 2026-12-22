@@ -153,7 +153,7 @@ class PlaybackController:
         self._sub_job: _SubJob | None = None            # 뒤에서 추출 중인 내장 자막 (D107)
         self._ocr_job: _OcrJob | None = None            # 뒤에서 변환 중인 그림 자막 (D147)
         self._sub_auto = False                          # 자막을 자동 선택에 맡김 (사용자가 안 고름)
-        self._cast_ids: set[int] = set()                # 마지막 재생 요청에 넣은 자막 trackId
+        self._cast_ids: dict[str, int] = {}             # 마지막 재생 요청에 넣은 자막 key → trackId (TV가 아는 번호)
         self._delay_timer: threading.Timer | None = None   # 싱크 변경 후 다시 불러오기 대기
         self._route: str | None = None
         self._sub_route: str | None = None
@@ -287,12 +287,13 @@ class PlaybackController:
             # 자막 트랙 (지원 트랙이 있을 때만). 매번 새 토큰 → 수신기가 VTT를 새로 받음
             media_info: dict[str, Any] = {}
             sub_route = None
+            self._cast_ids = {}
             if self.subs and self.subs.supported:
                 sub_route = self.server.register(HlsResource(self.subs.get), prefix="sub")
                 media_info["tracks"] = self.subs.cast_tracks(
                     self.server.url_for(sub_route, ip))
                 media_info["textTrackStyle"] = text_style(self.subtitle_scale)
-            self._cast_ids = {c["trackId"] for c in media_info.get("tracks", ())}
+                self._cast_ids = {t.key: t.track_id for t in self.subs.tracks if t.supported}
 
             if plan.mode is Mode.DIRECT:
                 session = None
@@ -396,10 +397,11 @@ class PlaybackController:
             self.item.subtitle_key = track.key if track else SUB_OFF
             self._sub_auto = False
             self._follow_ocr(track)
-            if self.active and self._sub_id and self._sub_id not in self._cast_ids:
+            cast_id = self._cast_ids.get(track.key) if track and self._sub_id else None
+            if self.active and self._sub_id and cast_id is None:
                 self._reload_for_subtitle(why="자막 추가")    # 로그 전용 (뒤에서 추출한 트랙, D112)
             elif self.active:
-                self.cm.set_subtitle(self._sub_id)
+                self.cm.set_subtitle(cast_id)
             return track
 
     def adjust_subtitle_delay(self, delta: float, wait: float = 0.0) -> float:
@@ -516,19 +518,17 @@ class PlaybackController:
             if job is not self._sub_job or not (self.info and self.item and self.subs):
                 return       # load가 아직 새 파일로 바꾸기 전 → load가 done을 보고 처리
             self._sub_job = None
-            new = load_subtitles(self.info, embedded=job.result)
+            new = load_subtitles(self.info, embedded=job.result).with_images(self.subs)
             new.copy_delays(self.subs)
-            for t in new.tracks:                      # 새 묶음에서도 하던 변환은 "변환 중"
-                if self._ocr_job and t.key == self._ocr_job.key and t.note == OCR_TODO:
-                    t.note = OCR_RUNNING
             self.subs = new
             pick = new.auto_select(_sub_lang()) if self._sub_auto else None
-            reload = pick is not None and not pick.external and pick.supported
             if pick is not None and not pick.external:
-                self._sub_id = pick.track_id if pick.supported else None
                 self.item.subtitle_key = pick.key
-                self._follow_ocr(pick)                # 텍스트 자막이 이기면 그림 자막 변환은 멈춤 (D148)
-            _LOGGER.info("내장 자막 준비 완료%s", ": 자동 선택 → 다시 불러옴" if reload else "")
+            track = new.find(self.item.subtitle_key)  # 직접 고른 자막도 번호가 바뀌었을 수 있음
+            self._sub_id = track.track_id if track and track.supported else None
+            self._follow_ocr(track)                   # 텍스트 자막이 이기면 그림 자막 변환은 멈춤 (D148)
+            reload = bool(track and self._sub_id and track.key not in self._cast_ids)
+            _LOGGER.info("내장 자막 준비 완료%s", ": 켜진 자막이 TV에 없음 → 다시 불러옴" if reload else "")
         self._notify_subs("ready", 100)
         if reload:
             self._reload_for_subtitle(why="자막 추가")   # 로그 전용

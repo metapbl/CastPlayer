@@ -1143,7 +1143,7 @@ class MainWindow(QMainWindow):
             self.ctrl.select_subtitle(self.sub_combo.itemData(idx) or 0)
         except PlanError as err:
             self._msg(str(err), error=True)
-        self._show_sync()
+        self._fill_tracks()      # 멈춘 변환의 "변환 중 n%"도 지움 (F5-9)
         self._update_ui()
 
     def _scale(self, d: float) -> None:

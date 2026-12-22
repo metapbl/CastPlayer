@@ -2897,6 +2897,153 @@ def _ocr_cases(check: Callable[[str, bool, str], None]) -> None:
     check("그림 자막 OCR 시험 3초 이내 (D104)", sec <= 3.0, f"{sec:.1f}초")
     _ocr_list_cases(check)
     _ocr_job_cases(check)
+    _ocr_extract_cases(check)
+    _ocr_text_cases(check)
+
+
+def _ocr_extract_cases(check: Callable[[str, bool, str], None]) -> None:
+    """내장 PGS 꺼내기: m2ts 시각, 취소가 늦지 않음, 임시 파일이 겹치지 않음. 글자 인식은 가짜."""
+    import core.ocr as ocr_mod
+    import core.subtitles as subs_mod
+    from core.probe import probe
+    from core.proc import LoadCancelled
+    no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    saved = ocr_mod.convert
+    with tempfile.TemporaryDirectory() as tmp:
+        sup, video = Path(tmp) / "src.sup", Path(tmp) / "a.m2ts"
+        _write_sup(sup, [(2000, 3500, [b"\x01" * 40] * 20)])
+        subprocess.run([str(ffmpeg_path()), "-v", "error", "-y", "-copyts", "-f", "lavfi", "-i",
+                        "testsrc=size=160x90:rate=24:duration=5", "-i", str(sup), "-map", "0", "-map", "1",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-c:s", "copy", "-output_ts_offset", "100",
+                        str(video)], check=True, capture_output=True, creationflags=no_window)
+        info = probe(video)
+        track = subs_mod.load_subtitles(info).tracks[0]
+        both, names = threading.Barrier(2, timeout=5), []
+
+        def fake(path, _lang, _p=None):
+            names.append(path.name)
+            both.wait()                       # 두 변환이 동시에 임시 파일을 가진 상태
+            return [Cue(i.start / 1000, i.end / 1000, "a") for i in ocr_mod._read_items(path)]
+        ocr_mod.convert = fake
+        out: list = []
+
+        def run() -> None:
+            try:
+                out.append([(c.start, c.end) for c in subs_mod.ocr_track(info, track)])
+            except Exception as err:  # pylint: disable=broad-except
+                out.append(repr(err))
+        cache = subs_mod._cache_file(video, "ocr-ko" if track.language == "und" else "ocr")
+        try:
+            threads = [threading.Thread(target=run) for _ in range(2)]
+            for th in threads:
+                th.start()
+            for th in threads:
+                th.join(10)
+            left = list(cache.parent.glob("*.sup"))
+        finally:
+            ocr_mod.convert = saved
+            cache.unlink(missing_ok=True)
+        check("m2ts(시작 100초)의 이른 첫 PGS도 파일 시작 기준 시각 그대로 (D146)",
+              out[:1] == [[(2.0, 3.5)]], f"{out}")
+        check("F5-9 같은 트랙 변환 둘이 겹쳐도 임시 .sup이 서로 다르고 남지 않음",
+              len(set(names)) == 2 and out == [[(2.0, 3.5)]] * 2 and not left, f"{names}, {out}, 남음 {left}")
+
+    def cancel(_pct: int) -> None:
+        raise LoadCancelled()
+    t0 = time.monotonic()
+    code = "import time\nfor _ in range(40): print('out_time_us=N/A', flush=True); time.sleep(0.1)"
+    try:
+        subs_mod._run_with_progress([sys.executable, "-c", code], 100.0, cancel)
+        raised = False
+    except LoadCancelled:
+        raised = True
+    sec = time.monotonic() - t0
+    check("F5-9 첫 자막이 나오기 전(진행 시각 N/A)에도 취소하면 ffmpeg를 바로 끝냄 (D147)",
+          raised and sec < 2.0, f"취소 {raised}, {sec:.1f}초")
+
+
+def _ocr_text_cases(check: Callable[[str, bool, str], None]) -> None:
+    """텍스트 자막 추출과 그림 자막 변환이 같이 돌 때 (D112, D147, D151). 추출·변환 모두 가짜."""
+    import core.subtitles as subs_mod
+    from core.probe import SubtitleStream
+    from core.subtitles import SubtitleError
+    v = VideoStream(0, "h264", "High", 41, 1920, 1080, "yuv420p", Fraction(24), "avc1")
+    gate, ocr_calls, fail = threading.Event(), [], [False]
+
+    def slow(_info, streams, on_progress=None):
+        while not gate.wait(0.02):
+            if on_progress:
+                on_progress(50)
+        return {s.index: [Cue(1.0, 2.0, "hello")] for s in streams}
+
+    def fake_ocr(_info, track, _p=None):
+        ocr_calls.append(track.key)
+        if fail[0]:
+            raise SubtitleError("시험 실패")   # 로그 전용
+        return [Cue(1.0, 2.0, "안녕")]
+
+    names = ("extract_embedded", "cached_embedded", "SUB_WAIT", "ocr_track", "probe")
+    saved = {n: getattr(player_mod, n) for n in names}
+    with tempfile.TemporaryDirectory() as tmp:
+        video = Path(tmp) / "movie.mp4"
+        video.write_bytes(b"x")
+        info = MediaInfo(video, "mov,mp4,m4a,3gp,3g2,mj2", 600.0, v, (), (
+            SubtitleStream(1, 0, "subrip", "eng", "", False, False),
+            SubtitleStream(2, 1, "hdmv_pgs_subtitle", "kor", "", False, False)))
+        for n, val in zip(names, (slow, lambda _i, _s: None, 0.05, fake_ocr, lambda _p, on_progress=None: info)):
+            setattr(player_mod, n, val)
+        try:
+            def run(manual: bool, fail_it: bool):
+                gate.clear()
+                ocr_calls.clear()
+                fail[0] = fail_it
+                cm = _FakeCM()
+                ctrl = PlaybackController(cm, _FakeServer(), None, CastCallbacks())
+                item = PlaylistItem(video)
+                if manual:
+                    item.subtitle_key = "off"
+                ctrl.load(item)
+                ctrl.play(0.0)
+                if manual:
+                    ctrl.select_subtitle(2)
+                _until(lambda: ctrl._ocr_job is None and (fail_it or len(cm.loads) == 2), 2.0)
+                before = len(cm.loads)
+                gate.set()
+                _until(lambda: not ctrl.extracting_subs, 2.0)
+                time.sleep(0.05)
+                return cm, ctrl, before
+
+            cm, ctrl, before = run(manual=True, fail_it=False)
+            on, tid = ctrl.subtitle, ctrl._sub_id
+            check("F5-3 직접 고른 그림 자막은 텍스트 추출이 끝나 번호가 바뀌어도 그대로 켜져 있음, 다시 불러오지 않음",
+                  on is not None and on.key == "emb:2" and tid == 2 and before == len(cm.loads) == 2,
+                  f"켜짐 {on and on.key} 번호 {tid}, 요청 {before}→{len(cm.loads)}")
+            sent: list = []
+            cm.set_subtitle = sent.append
+            ctrl.select_subtitle(0)
+            ctrl.select_subtitle(2)
+            check("그 뒤 껐다 켜면 TV가 아는 번호(1)로 켬", sent == [None, 1] and len(cm.loads) == 2, f"{sent}")
+            ctrl.select_subtitle(1)
+            last = cm.loads[-1]
+            check("TV에 없는 텍스트 자막을 고르면 다시 불러와 그 자막을 켬 (D112)",
+                  len(cm.loads) == 3 and last.active_track == 1 and ctrl.subtitle is not None
+                  and ctrl.subtitle.key == "emb:1" and sent == [None, 1], f"{_desc(cm)}, {sent}")
+
+            cm, ctrl, before = run(manual=False, fail_it=False)
+            check("F5-8 자동으로 켠 그림 자막도 텍스트 추출이 끝날 때 또 다시 불러오지 않음",
+                  before == len(cm.loads) == 2 and ctrl.subtitle is not None and ctrl.subtitle.key == "emb:2",
+                  f"요청 {before}→{len(cm.loads)}")
+
+            cm, ctrl, before = run(manual=False, fail_it=True)
+            t = ctrl.subs.find("emb:1") if ctrl.subs else None
+            note = ctrl.subs.tracks[1].note if ctrl.subs else "?"
+            check("F5-10 변환 실패는 텍스트 추출이 끝나도 \"변환 실패\" 그대로, 다시 변환하지 않음 (D151)",
+                  note == subs_mod.OCR_FAILED and ocr_calls == ["emb:2"] and t is not None,
+                  f"{note}, 변환 {ocr_calls}")
+        finally:
+            gate.set()
+            for n, val in saved.items():
+                setattr(player_mod, n, val)
 
 
 def _ocr_ui_cases(check: Callable[[str, bool, str], None]) -> None:
@@ -2911,7 +3058,7 @@ def _ocr_ui_cases(check: Callable[[str, bool, str], None]) -> None:
         return SubtitleTrack(key, "#1", "ko", False, note=note, codec="hdmv_pgs_subtitle", image=True)
     ctrl.subs = SubtitleSet([img("emb:2", subs_mod.OCR_RUNNING), img("emb:3", subs_mod.OCR_TODO),
                              img("emb:4", subs_mod.OCR_NOLANG), img("emb:5", subs_mod.OCR_FAILED)])
-    job = SimpleNamespace(pct=37, key="emb:2")
+    job = SimpleNamespace(pct=37, key="emb:2", cancel=lambda: None)
     ctrl._ocr_job = job     # type: ignore[assignment]  # pylint: disable=protected-access
     ctrl._sub_id = None                                     # pylint: disable=protected-access
     assert ctrl.item is not None                            # loaded=True
@@ -2930,6 +3077,10 @@ def _ocr_ui_cases(check: Callable[[str, bool, str], None]) -> None:
     check("변환 진행 알림은 그 줄 글자만 바꿈 (목록을 다시 채우지 않아 열린 목록이 닫히지 않음)",
           w.sub_combo.itemText(1).endswith("변환 중 64%") and w.sub_combo.currentIndex() == 1,
           w.sub_combo.itemText(1))
+    w._on_sub_pick(0)   # pylint: disable=protected-access
+    check("F5-9 변환 중 다른 자막(끄기)을 고르면 그 줄이 바로 \"변환 전\"으로 (D147)",
+          w.sub_combo.itemText(1) == "한국어 · 내장 PGS · 변환 전" and w.sub_combo.currentIndex() == 0,
+          f"{w.sub_combo.itemText(1)}, 선택 {w.sub_combo.currentIndex()}")
     txt = subtitle_text(SubtitleTrack("ext:m.kor.sup", "m.kor.sup", "ko", True, (Cue(0.0, 1.0, "a"),),
                                       external=True, image=True))
     check("변환한 외부 그림 자막은 파일 이름·줄 수", txt == "한국어 · m.kor.sup · 1줄", txt)
@@ -3058,6 +3209,8 @@ def _ocr_list_cases(check: Callable[[str, bool, str], None]) -> None:
         Path(tmp, "movie.eng.sub").write_bytes(b"")
         Path(tmp, "movie.idx").write_text("", encoding="utf-8")            # 짝 .sub 없음
         Path(tmp, "movie.sup").write_bytes(b"PG")                         # 언어 없음 → 화면 언어로 (D158)
+        for code in ("tha", "ita", "sdh"):
+            Path(tmp, f"movie.{code}.sup").write_bytes(b"PG")
         st = lambda i, codec, lang: SubtitleStream(i, i - 2, codec, lang, "", False, False)  # noqa: E731
         info = MediaInfo(video, "matroska,webm", 600.0, v, (), (
             st(2, "hdmv_pgs_subtitle", "kor"), st(3, "dvd_subtitle", "kor"), st(4, "hdmv_pgs_subtitle", "tha")))
@@ -3075,12 +3228,20 @@ def _ocr_list_cases(check: Callable[[str, bool, str], None]) -> None:
         check("언어 정보 없는 그림 자막은 고를 수 있고 화면 언어로 읽음 (D158)",
               got.get("ext:movie.sup") == (True, "변환 전", "und"), f"{got}")
 
+        check("F5-10 외부 그림 자막의 3글자 언어: tha는 변환 못 함, ita는 이탈리아어, sdh(청각장애인용)는 언어 없음 (D154)",
+              [got.get(f"ext:movie.{c}.sup") for c in ("tha", "ita", "sdh")]
+              == [(False, "이 언어는 변환 못 함", "tha"), (True, "변환 전", "ita"), (True, "변환 전", "und")], f"{got}")
+        codes = "nld ces ron slk isl msa eus nob nb dut cze nor".split()
+        bad = [c for c in codes if not ocr_mod.can_read(c)]
+        check("그림 자막 언어 코드: ISO 639-2 T·B 코드와 노르웨이어 nob 모두 읽을 수 있음 (D154)", not bad, f"못 읽음 {bad}")
+
         calls: list[str] = []
         saved = ocr_mod.convert
         ocr_mod.convert = lambda path, lang, _p=None: calls.append(f"{path.name} {lang}") or [Cue(1.0, 2.0, "안녕")]
         sup = next(t for t in subs.tracks if t.key == "ext:movie.kor.sup")
         und = next(t for t in subs.tracks if t.key == "ext:movie.sup")
-        cache_files = [subs_mod._cache_file(Path(tmp, n), "ocr") for n in ("movie.kor.sup", "movie.sup")]
+        cache_files = [subs_mod._cache_file(Path(tmp, n), k)
+                       for n, k in (("movie.kor.sup", "ocr"), ("movie.sup", "ocr-zh"))]
         try:
             first = subs_mod.ocr_track(info, sup)
             again = subs_mod.ocr_track(info, sup)
@@ -3091,6 +3252,7 @@ def _ocr_list_cases(check: Callable[[str, bool, str], None]) -> None:
                 subs_mod.ocr_track(info, und)
             finally:
                 subs_mod.language = saved_lang
+            other = subs_mod.load_subtitles(info).find("ext:movie.sup")
         finally:
             ocr_mod.convert = saved
             for cf in cache_files:
@@ -3101,6 +3263,8 @@ def _ocr_list_cases(check: Callable[[str, bool, str], None]) -> None:
               f"변환 {calls}, 다시 연 트랙 {after}")
         check("언어 정보 없는 그림 자막은 화면 언어 모델로 변환 (화면 简体中文 → zh) (D158)",
               calls[1:] == ["movie.sup zh"], f"{calls}")
+        check("언어 정보 없는 그림 자막의 변환 결과는 화면 언어를 바꾸면 쓰지 않음 (D158)",
+              other is not None and other.note == "변환 전", f"{other}")
 
     def t(key: str, lang: str, ext: bool = False, image: bool = False) -> SubtitleTrack:
         return SubtitleTrack(key, key, lang, not image, () if image else (Cue(0.0, 1.0, "a"),), external=ext,

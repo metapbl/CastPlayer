@@ -106,6 +106,8 @@
 | T27 | 상태 표시줄 문구 폭 시험이 실제와 다름 — 화면 없는 시험에서 영문이 실제의 2배 넘게 넓게 재짐 | 화면 없는 Qt(`QT_QPA_PLATFORM=offscreen`)에는 Windows 글꼴이 없어 "Sans Serif" 대체 글꼴로 잼 (2026-12-02) | 글자 폭 시험은 `windows` 플랫폼 하위 프로세스에서 창을 띄우지 않고 잰다(`tools/cast_test.py > _notice_widths`). 언어마다 창 하나를 다시 써서 시간을 줄임 | D141 |
 | T28 | Arche 2.0에서 카드를 @base로 칠하면 라이트에서 켜진 버튼이 회색으로 채워져 꺼진 버튼처럼 보임. 화면에 띄우지 않고 찍은 라이트 창은 메뉴바 글자가 흐림 | 테마가 버튼 바탕을 @surface(라이트 #f0f0f0)로 칠하고, Windows 스타일은 비활성 창 메뉴바 글자를 흐리게 그림 (2026-12-02) | 버튼이 놓이는 카드는 @surface 유지. 메뉴바 색은 `activateWindow()` 한 창으로 확인 | D142 |
 | T29 | 빌드 exe에서만 그림 자막 변환 실패(소스 실행은 정상) | PyInstaller가 정적 분석으로 못 찾는 것: babelfish 언어 변환기(등록 정보로 늦게 import), trakit 등이 import 때 읽는 패키지 버전 정보. 또 import 때 끌려오는 쓰지 않는 의존성(pysrt, GPLv3)이 그대로 들어감 | spec에 `collect_submodules('babelfish')`·OCR 패키지 `copy_metadata`·pysrt 빈 대역. 확인은 같은 spec으로 콘솔 exe(`core.ocr.convert`만 부르는 작은 스크립트)를 따로 빌드해 합성 `.sup`를 읽혀 봄. 들어간 패키지는 `build/CastPlayer/Analysis-00.toc`에서 뽑아 라이선스 확인 | D159, 2026-12-21 빌드 |
+| T30 | m2ts에서 꺼낸 PGS가 첫 자막 시각만큼 앞으로 당겨짐 (첫 자막이 이른 파일) | ffmpeg는 MPEG-TS 입력에서 고른 트랙만으로 시작 시각을 다시 잡음 → 자막만 고르면 첫 자막이 0초. mkv는 해당 없음 | 영상 트랙을 `-f null -` 출력으로 함께 읽음 (`ocr_track`) | 2026-12-22 스펙 검토, 합성 m2ts 시작 0·100초 |
+| T31 | 자막 묶음을 새로 만든 뒤 다른 자막이 켜지거나 조절됨 | trackId는 송출 가능한 트랙만 1부터 매겨 추출·변환이 끝날 때마다 바뀜. TV는 마지막 LOAD 때의 번호만 앎 | 켜진 자막은 key로 다시 찾고, TV에는 `_cast_ids`(key → LOAD 때 번호)로 보냄 | 2026-12-22 스펙 검토 |
 
 ## R§5 환경·도구
 - 개발 환경: Windows 11, PowerShell 7, Python 3.15.1 `.venv`(설계 기준 3.11+), PyChromecast 14.0.10, zeroconf 0.151.5, protobuf 7.36.2, PySide6 6.12.0, charset-normalizer 3.5.2 (2026-10-23 확인). PyInstaller 미설치

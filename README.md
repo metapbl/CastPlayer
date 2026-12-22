@@ -114,7 +114,7 @@ Audio is sent as is when it is AAC; anything else is converted to 2-channel AAC.
 
 ## Limitations
 
-- Image subtitles are converted to text with OCR the first time you pick one (about a minute for a feature film, in the background while it plays). Letters are occasionally wrong and ellipses (…) are often dropped. VobSub and DVB subtitles inside a video are not supported and appear greyed out. The bundled models read the six UI languages; other scripts (e.g. Thai) show "Cannot convert this language".
+- Image subtitles are converted to text with OCR the first time one is selected, automatically or by you (about a minute for a feature film, in the background while it plays). Letters are occasionally wrong and ellipses (…) are often dropped. VobSub and DVB subtitles inside a video are not supported and appear greyed out. The bundled models read the six UI languages; other scripts (e.g. Thai) show "Cannot convert this language".
 - Only the Chromecast's Default Media Receiver is used. Stopping closes only that app, so other apps (such as YouTube) are left alone. However, casting a video while YouTube is playing replaces YouTube, so after you stop, the TV returns to its home screen.
 
 ## Files

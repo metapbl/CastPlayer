@@ -21,6 +21,7 @@ _LOGGER = logging.getLogger(__name__)
 # 동봉하는 모델: 화면 언어 6개를 덮는 셋 (D154). 언어 코드는 pgsrip의 ISO 639-1
 FETCH_LANGS = ("en", "ko", "ru")   # PP-OCRv6 small(영·스페인·중·일), PP-OCRv5 korean, cyrillic
 _BUNDLED_V5 = {"korean", "cyrillic"}
+_NORWEGIAN = {"nb", "nob", "nn", "nno"}   # pgsrip 모델 표에는 "no"만 있음 (글자는 같음)
 _CHUNK = 20                        # 진행 알림·취소 확인 간격 (그림 수)
 
 _engine_obj: Any = None
@@ -39,14 +40,35 @@ def _engine(download: bool = False) -> Any:
 
 def _language(lang: str) -> Any:
     """'ko'·'kor'·'zh' → babelfish Language, 동봉 모델로 못 읽으면 None."""
-    from babelfish import Language
-    from pgsrip.engines.rapidocr import model_of
     try:
-        language = Language.fromalpha2(lang) if len(lang) == 2 else Language.fromalpha3b(lang)
-    except Exception:  # pylint: disable=broad-except  # und·모르는 코드
+        from pgsrip.engines.rapidocr import model_of
+    except ImportError as err:                    # 소스 설치에서 pgsrip 줄을 빠뜨림: 그림 자막만 못 씀 (D151)
+        _LOGGER.warning("그림 자막 OCR을 쓸 수 없음: %s", err)
         return None
-    model = model_of(language, "small")
+    language = _parse(lang)
+    model = model_of(language, "small") if language else None
     return language if model and (model[0] == "PP-OCRv6" or model[1] in _BUNDLED_V5) else None
+
+
+def _parse(lang: str) -> Any:
+    """ISO 639-1 또는 639-2(B·T 코드) → babelfish Language, 모르는 코드면 None."""
+    from babelfish import Language
+    if lang in _NORWEGIAN:
+        lang = "no"
+    for parse in (Language.fromalpha2,) if len(lang) == 2 else (Language.fromalpha3b, Language.fromalpha3t):
+        try:
+            return parse(lang)
+        except Exception:  # pylint: disable=broad-except  # und·모르는 코드
+            pass
+    return None
+
+
+def is_language(code: str) -> bool:
+    """파일 이름의 3글자 조각이 언어 코드인지 (sdh·hdr 등은 아님)."""
+    try:
+        return _parse(code.lower()) is not None
+    except ImportError:
+        return False
 
 
 def can_read(lang: str) -> bool:

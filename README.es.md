@@ -116,7 +116,7 @@ El audio se envía tal cual si es AAC; cualquier otro se convierte a AAC de 2 ca
 
 ## Limitaciones
 
-- Los subtítulos de imagen se convierten a texto con OCR la primera vez que se eligen (alrededor de un minuto por película, en segundo plano mientras se reproduce). A veces hay letras erróneas y los puntos suspensivos (…) suelen perderse. Los subtítulos VobSub y DVB dentro del vídeo no son compatibles y aparecen en gris. Los modelos incluidos leen los seis idiomas de la interfaz; otras escrituras (p. ej., tailandés) muestran "No se puede convertir este idioma".
+- Los subtítulos de imagen se convierten a texto con OCR la primera vez que se seleccionan, también de forma automática (alrededor de un minuto por película, en segundo plano mientras se reproduce). A veces hay letras erróneas y los puntos suspensivos (…) suelen perderse. Los subtítulos VobSub y DVB dentro del vídeo no son compatibles y aparecen en gris. Los modelos incluidos leen los seis idiomas de la interfaz; otras escrituras (p. ej., tailandés) muestran "No se puede convertir este idioma".
 - Solo se usa el Default Media Receiver del Chromecast. Al detener se cierra solo esa aplicación, así que las demás (como YouTube) no se tocan. Sin embargo, si envías un vídeo mientras se reproduce YouTube, este lo reemplaza, de modo que al detener el televisor vuelve a la pantalla de inicio.
 
 ## Archivos

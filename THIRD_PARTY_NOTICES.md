@@ -8,8 +8,8 @@ CastPlayer is MIT-licensed ([LICENSE](LICENSE)). The executable (Releases zip) b
 
 ## Components
 
-이 목록은 2026-12-21 빌드(PyInstaller 6.22.3, Python 3.13.17)에 실제로 들어간 것을 기준으로 합니다.
-This list reflects what is actually bundled in the 2026-12-21 build (PyInstaller 6.22.3, Python 3.13.17).
+이 목록은 2026-12-22 빌드(PyInstaller 6.22.3, Python 3.13.17)에 실제로 들어간 것을 기준으로 합니다.
+This list reflects what is actually bundled in the 2026-12-22 build (PyInstaller 6.22.3, Python 3.13.17).
 
 | Component | Version | License | Source |
 |---|---|---|---|

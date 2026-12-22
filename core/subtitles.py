@@ -36,7 +36,7 @@ SUB_OFF = "off"                      # PlaylistItem.subtitle_key: 자막 끔
 SUB_EXTS = (".srt", ".smi", ".sami", ".ass", ".ssa", ".vtt")
 IMAGE_SUB_EXTS = (".sup", ".idx")    # 외부 그림 자막, .idx는 같은 이름 .sub와 짝 (D149)
 TEXT_SUB_CODECS = {"subrip", "ass", "ssa", "mov_text", "webvtt", "text"}
-OCR_CODECS = {"hdmv_pgs_subtitle"}   # ffmpeg로 .sup으로 꺼낼 수 있는 내장 그림 자막만 (D150)
+OCR_CODECS = {"hdmv_pgs_subtitle", "dvd_subtitle"}   # 꺼내서 글자로 바꿀 수 있는 내장 그림 자막: PGS, VobSub (D161)
 SCALE_MIN, SCALE_MAX = 0.5, 2.0
 LAST_CUE_LEN = 5.0                   # SMI 마지막 자막의 끝 시각이 없을 때 표시 시간(초)
 ProgressFn = Callable[[int], None]
@@ -549,8 +549,8 @@ def _ocr_cache(info: MediaInfo, track: SubtitleTrack) -> tuple[Path, int]:
 
 
 def ocr_track(info: MediaInfo, track: SubtitleTrack, on_progress: ProgressFn | None = None) -> list[Cue]:
-    """그림 자막 트랙 → Cue (D146). 캐시가 있으면 그것(D155). 내장은 .sup으로 꺼내고(진행률 앞 절반) OCR."""
-    from . import ocr
+    """그림 자막 트랙 → Cue (D146). 캐시가 있으면 그것(D155). 내장은 .sup·.sub으로 꺼내고(진행률 앞 절반) OCR."""
+    from . import ocr, vobsub
     cf, k = _ocr_cache(info, track)
     cached = _read_cache(cf)
     if k in cached:
@@ -560,7 +560,9 @@ def ocr_track(info: MediaInfo, track: SubtitleTrack, on_progress: ProgressFn | N
         cues = ocr.convert(info.path.parent / track.label, lang, on_progress, k)
     else:
         cf.parent.mkdir(parents=True, exist_ok=True)
-        sup = cf.with_name(f"{cf.stem}-{threading.get_ident()}.sup")   # 취소 중인 앞 변환과 겹치지 않게
+        dvd = track.codec == "dvd_subtitle"
+        name = f"{cf.stem}-{threading.get_ident()}"   # 취소 중인 앞 변환과 겹치지 않게
+        image, idx = cf.with_name(name + (".sub" if dvd else ".sup")), cf.with_name(name + ".idx")
         try:
             size = info.path.stat().st_size
         except OSError:
@@ -571,12 +573,18 @@ def ocr_track(info: MediaInfo, track: SubtitleTrack, on_progress: ProgressFn | N
         try:
             _run_with_progress([str(ffmpeg_path()), "-hide_banner", "-nostdin", "-loglevel", "error",
                                 "-nostats", "-progress", "pipe:1", "-y", "-i", str(info.path),
-                                "-map", f"0:{k}", "-c:s", "copy", "-f", "sup", str(sup), *video],
+                                "-map", f"0:{k}", "-c:s", "copy", "-f", "vob" if dvd else "sup", str(image), *video],
                                info.duration, half, size)
-            cues = ocr.convert(sup, lang, (lambda p: on_progress(50 + p // 2)) if on_progress else None)
+            if dvd:                              # -f vob 출력은 .sub과 같은 구조, 짝 .idx만 만듦 (D165)
+                try:
+                    idx.write_text(vobsub.build_idx(vobsub.read_header(info.path, k), image.read_bytes()), "ascii")
+                except OSError as err:
+                    raise SubtitleError(f"VobSub 꺼내기 실패: {err}") from err   # 로그 전용
+            cues = ocr.convert(idx if dvd else image, lang, (lambda p: on_progress(50 + p // 2)) if on_progress else None)
         finally:
-            with contextlib.suppress(OSError):   # 못 지워도 변환 결과는 씀, 종료 때 cache/째 지움
-                sup.unlink(missing_ok=True)
+            for tmp in (image, idx):
+                with contextlib.suppress(OSError):   # 못 지워도 변환 결과는 씀, 종료 때 cache/째 지움
+                    tmp.unlink(missing_ok=True)
     cached[k] = cues
     _write_cache(cf, cached)
     return cues

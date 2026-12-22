@@ -1907,12 +1907,12 @@ def _media_cases(check: Callable[[str, bool, str], None]) -> None:
     ctrl.subs = SubtitleSet([
         SubtitleTrack("ext:selftest.srt", "selftest.srt", "ko", True, (Cue(1.0, 2.0, "시험"),),
                       track_id=1, external=True),
-        SubtitleTrack("emb:3", "#1 VobSub", "ko", False, note="지원 안 함")])
+        SubtitleTrack("emb:3", "#1 DVB", "ko", False, note="지원 안 함")])
     ctrl._sub_id = 1   # pylint: disable=protected-access
     w._fill_tracks()   # pylint: disable=protected-access
     w._update_ui()     # pylint: disable=protected-access
     model = w.sub_combo.model()
-    check("F5-2 내장 VobSub(그림 자막) → 목록에 회색 \"지원 안 함\" (D150)",
+    check("F5-2 내장 DVB(그림 자막) → 목록에 회색 \"지원 안 함\" (D161)",
           w.sub_combo.count() == 3 and not model.item(2).isEnabled() and model.item(1).isEnabled()
           and "지원 안 함" in w.sub_combo.itemText(2),
           f"{[w.sub_combo.itemText(i) for i in range(w.sub_combo.count())]}")
@@ -2405,7 +2405,7 @@ def _lang_cases(check: Callable[[str, bool, str], None]) -> None:
         ctrl.subs = SubtitleSet([
             SubtitleTrack("ext:selftest.srt", "selftest.srt", "ko", True, (Cue(1.0, 2.0, "x"),),
                           track_id=1, external=True),
-            SubtitleTrack("emb:3", "#1 VobSub", "ko", False, note="지원 안 함")])
+            SubtitleTrack("emb:3", "#1 DVB", "ko", False, note="지원 안 함")])
         w._fill_tracks()   # pylint: disable=protected-access
         w._show_plan()     # pylint: disable=protected-access
         before = len(_hangul_texts(w))
@@ -2955,6 +2955,58 @@ def _ocr_cases(check: Callable[[str, bool, str], None]) -> None:
     _ocr_extract_cases(check)
     _ocr_text_cases(check)
     _vobsub_idx_cases(check)
+    _vobsub_embedded_cases(check)
+
+
+def _vobsub_embedded_cases(check: Callable[[str, bool, str], None]) -> None:
+    """영상 안 VobSub를 꺼내 변환 (F5-13, D161, D165). 꺼내기·글자 인식 모두 진짜."""
+    import core.subtitles as subs_mod
+    import core.vobsub as vob_mod
+    from core.ocr import convert
+    from core.probe import probe
+    from core.subtitles import SubtitleError
+    with tempfile.TemporaryDirectory() as tmp:
+        idx, video = Path(tmp) / "src.idx", Path(tmp) / "movie.mkv"
+        _write_vobsub(idx, [("en", [(700, 1500, [b"\x01" * 40] * 20)]),
+                            ("ko", [(1000, 2500, _text_rows("안녕하세요")), (3000, 4200, _text_rows("반갑습니다"))])])
+        subprocess.run([str(ffmpeg_path()), "-v", "error", "-y", "-f", "lavfi", "-i",
+                        "testsrc=size=160x90:rate=24:duration=5", "-i", str(idx), "-map", "0", "-map", "1",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-c:s", "copy", str(video)],
+                       check=True, capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        info = probe(video)
+        tracks = subs_mod.load_subtitles(info).tracks
+        ko = next((t for t in tracks if t.language == "ko"), None)
+        cache = subs_mod._cache_file(video, "ocr")
+        cues: Any = []
+        try:
+            if ko and ko.selectable:
+                cues = subs_mod.ocr_track(info, ko)
+            left = [p.name for p in cache.parent.glob(f"{cache.stem}-*")]
+        finally:
+            cache.unlink(missing_ok=True)
+        check("F5-13 mkv 안 VobSub(두 번째 트랙) → 글자·시작·끝 시각이 원본과 같음, 임시 파일 안 남음 (D161, D165)",
+              _same_cues(cues, [(1.0, 2.5, "안녕하세요"), (3.0, 4.2, "반갑습니다")]) and not left,
+              f"{[(t.language, t.note) for t in tracks]}, {cues}, 남음 {left}")
+
+        sub = Path(tmp) / "x.sub"
+        _write_vobsub(sub.with_suffix(".idx"), [("ko", [(1000, 2500, _text_rows("안녕하세요"))])])
+        whole = sub.read_bytes()
+        sub.with_suffix(".idx").write_text(vob_mod.build_idx(b"", whole), encoding="ascii")
+        got = convert(sub.with_suffix(".idx"), "ko")
+        check("색상표가 없는 VobSub(mpg 등)도 변환됨", _same_cues(got, [(1.0, 2.5, "안녕하세요")]), f"{got}")
+        why = []
+        for name, data in (("잘림", whole[:len(whole) // 2]), ("빈 파일", b""), ("엉뚱한 내용", bytes(range(256)) * 20),
+                           ("머리만", whole[:20])):
+            sub.write_bytes(data)
+            try:
+                sub.with_suffix(".idx").write_text(vob_mod.build_idx(b"palette: zz", data), encoding="ascii")
+                convert(sub.with_suffix(".idx"), "ko")
+                why.append(f"{name} 예외 없음")
+            except SubtitleError:
+                pass
+            except Exception as err:  # pylint: disable=broad-except
+                why.append(f"{name} {err!r}")
+        check("깨진 VobSub → SubtitleError (그 트랙만 변환 실패, D151)", not why, f"{why}")
 
 
 def _vobsub_idx_cases(check: Callable[[str, bool, str], None]) -> None:
@@ -3307,11 +3359,13 @@ def _ocr_list_cases(check: Callable[[str, bool, str], None]) -> None:
             Path(tmp, f"movie.{code}.sup").write_bytes(b"PG")
         st = lambda i, codec, lang: SubtitleStream(i, i - 2, codec, lang, "", False, False)  # noqa: E731
         info = MediaInfo(video, "matroska,webm", 600.0, v, (), (
-            st(2, "hdmv_pgs_subtitle", "kor"), st(3, "dvd_subtitle", "kor"), st(4, "hdmv_pgs_subtitle", "tha")))
+            st(2, "hdmv_pgs_subtitle", "kor"), st(3, "dvd_subtitle", "kor"), st(4, "hdmv_pgs_subtitle", "tha"),
+            st(5, "dvb_subtitle", "kor")))
         subs = subs_mod.load_subtitles(info)
         got = {t.key: (t.selectable, t.note, t.language) for t in subs.tracks}
-        check("F5-2 내장 PGS는 고를 수 있음(변환 전), 내장 VobSub는 회색 \"지원 안 함\" (D146, D150)",
-              got.get("emb:2") == (True, "변환 전", "ko") and got.get("emb:3") == (False, "지원 안 함", "ko")
+        check("F5-2 내장 PGS·VobSub는 고를 수 있음(변환 전), 내장 DVB는 회색 \"지원 안 함\" (D146, D161)",
+              got.get("emb:2") == got.get("emb:3") == (True, "변환 전", "ko")
+              and got.get("emb:5") == (False, "지원 안 함", "ko")
               and not subs.cast_tracks("u"), f"{got}")
         check("F5-11 영상 옆 .sup·.idx(+.sub)는 외부 그림 자막, 짝 .sub 없는 .idx는 \"읽기 실패\" (D149)",
               got.get("ext:movie.kor.sup") == (True, "변환 전", "ko")

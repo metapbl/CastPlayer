@@ -658,3 +658,10 @@ A: "1 빈 대역으로 빼기"
 Q: 여러 언어가 든 `.idx`는 첫 언어만 변환됨(스펙 검토 A1). ① 다음 VobSub 세션에서 함께(추천) ② 지금 처리?
 A: "1안"
 → D160
+
+### Q131 · 2026-12-22 · PRD 변경 준비 · [X]
+VobSub 꺼내기 실험(합성 자막, 임시 폴더, 프로젝트 코드 변경 없음). D150의 근거 "ffmpeg로 꺼낼 수 없음"은 `.idx`+`.sub`로 바로 쓰지 못한다는 뜻이고 우회가 됨.
+- mkv 안 VobSub: `ffmpeg -map 0:<자막> -c:s copy -f vob`의 출력이 `.sub`과 같은 구조. PES의 PTS와 위치로 `.idx`의 timestamp 줄을 만들고, 색상표는 ffprobe `extradata`(size·palette 글)에서 얻음 → pgsrip `vobsub.read_items`가 그대로 읽음. 한국어 2줄·영어 1줄의 글자와 시작 시각(2.0·5.0·70.0초)이 맞음
+- 끝 시각은 확인 못 함: ffmpeg가 PGS에서 만든 합성 VobSub는 끝 시각이 잘못 들어 있음. 실제 DVD 자막으로 확인 필요
+- mp4 안 VobSub: 합성 파일을 만들지 못해 확인 못 함
+- DVB: mkv는 다시 인코딩해 글자는 읽었으나 시각이 어긋남, ts는 디코더 오류로 실패

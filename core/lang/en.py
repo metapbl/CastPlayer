@@ -96,7 +96,7 @@ STRINGS: dict[str, str] = {
     "지원 형식": "Supported formats",
     "내장 텍스트 자막": "Embedded text subtitles",
     "그림 자막은 글자로 바꿔 보냄": "Picture subtitles are converted to text",
-    "영상 안의 VobSub·DVB는 안 됨": "VobSub·DVB inside a video are not supported",
+    "영상 안의 DVB는 안 됨": "DVB inside a video is not supported",
     "그대로": "kept as is",
     "등은 스테레오로 바꿈": "etc. are converted to stereo",
     "송출 방식": "Sending method",

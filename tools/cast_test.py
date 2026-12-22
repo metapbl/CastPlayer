@@ -3219,6 +3219,8 @@ def _ocr_ui_cases(check: Callable[[str, bool, str], None]) -> None:
                         "한국어 · 내장 PGS · 이 언어는 변환 못 함", "한국어 · 내장 PGS · 변환 실패"]
           and enabled == [True, True, False, False] and w.sub_combo.currentIndex() == 1,
           f"{texts}, 고를 수 있음 {enabled}, 선택 {w.sub_combo.currentIndex()}")
+    vob = subtitle_text(SubtitleTrack("emb:6", "#1", "ko", False, note=subs_mod.OCR_TODO, codec="dvd_subtitle", image=True))
+    check("F5-2 목록의 영상 안 VobSub 표기 (D161)", vob == "한국어 · 내장 VobSub · 변환 전", vob)
     job.pct = 64
     w._on_subtitles("ocr", 64)   # pylint: disable=protected-access
     check("변환 진행 알림은 그 줄 글자만 바꿈 (목록을 다시 채우지 않아 열린 목록이 닫히지 않음)",
@@ -3236,8 +3238,8 @@ def _ocr_ui_cases(check: Callable[[str, bool, str], None]) -> None:
     no = [lb.text() for lb in d.findChildren(QLabel) if lb.objectName() == "nochip"]
     d.deleteLater()
     _close(w)
-    check("도움말 지원 형식: PGS·sup·idx는 지원 칩, 안 되는 것은 영상 안 VobSub만 (D146, D150)",
-          {"PGS", "sup", "idx"} <= set(chips) and no == ["✕ VobSub"], f"지원 {chips[-6:]}, 안 됨 {no}")
+    check("도움말 지원 형식: PGS·VobSub·sup·idx는 지원 칩, 안 되는 것은 영상 안 DVB만 (D146, D161)",
+          {"PGS", "VobSub", "sup", "idx"} <= set(chips) and no == ["✕ DVB"], f"지원 {chips[-6:]}, 안 됨 {no}")
 
 
 def _ocr_job_cases(check: Callable[[str, bool, str], None]) -> None:

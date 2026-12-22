@@ -153,8 +153,8 @@ STRINGS: dict[str, str] = {
         'Subtítulos de texto incrustados',
     '그림 자막은 글자로 바꿔 보냄':
         'Los subtítulos de imagen se convierten a texto',
-    '영상 안의 VobSub·DVB는 안 됨':
-        'VobSub·DVB dentro del vídeo no son compatibles',
+    '영상 안의 DVB는 안 됨':
+        'DVB dentro del vídeo no es compatible',
     '그대로':
         'se mantiene',
     '등은 스테레오로 바꿈':

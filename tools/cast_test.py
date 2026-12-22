@@ -3444,10 +3444,11 @@ def _ocr_list_cases(check: Callable[[str, bool, str], None]) -> None:
         SubtitleSet([t("ext ko 그림", "ko", ext=True, image=True), t("emb ko", "ko")]).auto_select("ko"),
         SubtitleSet([t("ext en 그림", "en", ext=True, image=True), t("emb ko", "ko")]).auto_select("ja"),
         SubtitleSet([t("emb ru 그림", "ru", image=True)]).auto_select("ja"),
+        SubtitleSet([t("ext ko 그림", "ko", ext=True, image=True), t("ext ko", "ko", ext=True)]).auto_select("ko"),
     ]
     keys = [x.key if x else None for x in order]
-    check("F5-7 자동 선택: 외부 그 언어 → 내장 텍스트 그 언어 → 내장 그림 그 언어 → 첫 외부 → 끄기 (D148)",
-          keys == ["emb ko", "emb ko 그림", "ext ko 그림", "ext en 그림", None], f"{keys}")
+    check("F5-7 자동 선택: 외부 그 언어(텍스트 → 그림) → 내장 텍스트 그 언어 → 내장 그림 그 언어 → 첫 외부 → 끄기 (D148, D166)",
+          keys == ["emb ko", "emb ko 그림", "ext ko 그림", "ext en 그림", None, "ext ko"], f"{keys}")
 
 
 # ===================== 키프레임 목차 (F2-9, D098) =====================

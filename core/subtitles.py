@@ -619,10 +619,11 @@ class SubtitleSet:
         return next((t for t in self.tracks if t.selectable and t.key == key), None)
 
     def auto_select(self, lang: str = "ko") -> SubtitleTrack | None:
-        """외부 그 언어 → 내장 텍스트 그 언어 → 내장 그림 그 언어 → 첫 외부 자막 → 끄기.
-        lang은 화면 언어 (D111, D148)."""
+        """외부 그 언어(텍스트 → 그림) → 내장 텍스트 그 언어 → 내장 그림 그 언어 → 첫 외부 자막 → 끄기.
+        lang은 화면 언어 (D111, D148, D166)."""
         ok = [t for t in self.tracks if t.selectable]
-        for pred in (lambda t: t.external and t.language == lang,
+        for pred in (lambda t: t.external and not t.image and t.language == lang,
+                     lambda t: t.external and t.language == lang,
                      lambda t: not t.external and not t.image and t.language == lang,
                      lambda t: not t.external and t.language == lang,
                      lambda t: t.external):

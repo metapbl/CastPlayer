@@ -144,6 +144,9 @@ def convert(path: Path, lang: str, on_progress: Callable[[int], None] | None = N
 
 def fetch() -> int:
     """개발용: 동봉할 모델을 models/에 받고 파일 이름·SHA256을 출력 (THIRD_PARTY_NOTICES용)."""
+    if not available():                           # macOS 14·Intel Mac: README의 설치 순서가 오류로 끝나지 않게 (F11-4)
+        print("OCR packages are not installed. Image subtitles will be shown as not supported.")
+        return 0
     from babelfish import Language
     models_dir().mkdir(exist_ok=True)
     engine = _engine(download=True)

@@ -3031,10 +3031,46 @@ def _text_rows(text: str, italic: bool = False) -> list[bytes]:
     return [bytes(1 if v >= 128 else 0 for v in bits[r * bpl:r * bpl + img.width()]) for r in range(img.height())]
 
 
+def _no_ocr_cases(check: Callable[[str, bool, str], None]) -> None:
+    """F11-4: 그림 자막 패키지가 없는 Mac. 패키지가 있는 곳에서는 없는 것처럼 꾸민다."""
+    import contextlib
+    import io
+    import core.ocr as ocr_mod
+    import core.subtitles as subs_mod
+    from core.probe import SubtitleStream
+    v = VideoStream(0, "h264", "High", 41, 1920, 1080, "yuv420p", Fraction(24), "avc1")
+    with tempfile.TemporaryDirectory() as tmp:
+        video = Path(tmp) / "movie.mkv"
+        video.write_bytes(b"x")
+        Path(tmp, "movie.srt").write_text("1\n00:00:01,000 --> 00:00:02,000\nx\n", encoding="utf-8")
+        for ext in ("sup", "idx", "sub"):
+            Path(tmp, f"movie.{ext}").write_bytes(b"PG")
+        info = MediaInfo(video, "matroska,webm", 600.0, v, (), (
+            SubtitleStream(2, 0, "hdmv_pgs_subtitle", "kor", "", False, False),))
+        had = {m: sys.modules.get(m) for m in ("rapidocr", "onnxruntime")}
+        sys.modules.update(dict.fromkeys(had))          # type: ignore[arg-type]  # None = 설치 안 됨
+        try:
+            got = {t.key: t.note for t in subs_mod.load_subtitles(info).tracks}
+            with contextlib.redirect_stdout(io.StringIO()):
+                fetched = ocr_mod.fetch()
+        finally:
+            for m, old in had.items():
+                sys.modules.pop(m)
+                if old:
+                    sys.modules[m] = old
+        check("F11-4 그림 자막 패키지가 없으면 그림 자막만 \"지원 안 함\", 글자 자막은 그대로. 모델 받기 명령도 오류 없이 끝남 (D170, D173)",
+              fetched == 0 and got == {"emb:2": "지원 안 함", "ext:movie.sup": "지원 안 함", "ext:movie.idx": "지원 안 함", "ext:movie.srt": ""},
+              f"{got}, 받기 {fetched}")
+
+
 def _ocr_cases(check: Callable[[str, bool, str], None]) -> None:
     import core.ocr as ocr_mod
     from core.proc import LoadCancelled
     from core.subtitles import SubtitleError
+    _no_ocr_cases(check)
+    if not ocr_mod.available():
+        print("  [건너뜀] 그림 자막 OCR 시험 전부 — 이 기기에는 변환 패키지가 없음 (D173)")
+        return
     t0 = time.monotonic()
     with tempfile.TemporaryDirectory() as tmp:
         ko, en, bad = Path(tmp) / "ko.sup", Path(tmp) / "en.sup", Path(tmp) / "bad.sup"
@@ -3488,26 +3524,6 @@ def _ocr_list_cases(check: Callable[[str, bool, str], None]) -> None:
     import core.subtitles as subs_mod
     from core.probe import SubtitleStream
     v = VideoStream(0, "h264", "High", 41, 1920, 1080, "yuv420p", Fraction(24), "avc1")
-    with tempfile.TemporaryDirectory() as tmp:
-        video = Path(tmp) / "movie.mkv"
-        video.write_bytes(b"x")
-        Path(tmp, "movie.srt").write_text("1\n00:00:01,000 --> 00:00:02,000\nx\n", encoding="utf-8")
-        for ext in ("sup", "idx", "sub"):
-            Path(tmp, f"movie.{ext}").write_bytes(b"PG")
-        info = MediaInfo(video, "matroska,webm", 600.0, v, (), (
-            SubtitleStream(2, 0, "hdmv_pgs_subtitle", "kor", "", False, False),))
-        had = {m: sys.modules.get(m) for m in ("rapidocr", "onnxruntime")}
-        sys.modules.update(dict.fromkeys(had))          # type: ignore[arg-type]  # None = 설치 안 됨
-        try:
-            got = {t.key: t.note for t in subs_mod.load_subtitles(info).tracks}
-        finally:
-            for m, old in had.items():
-                sys.modules.pop(m)
-                if old:
-                    sys.modules[m] = old
-        check("F11-4 그림 자막 패키지가 없으면 그림 자막만 \"지원 안 함\", 글자 자막은 그대로 (D170)",
-              got == {"emb:2": "지원 안 함", "ext:movie.sup": "지원 안 함", "ext:movie.idx": "지원 안 함", "ext:movie.srt": ""},
-              f"{got}")
     with tempfile.TemporaryDirectory() as tmp:
         video = Path(tmp) / "movie.mkv"
         video.write_bytes(b"x")

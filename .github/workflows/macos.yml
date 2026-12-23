@@ -3,13 +3,19 @@ name: macOS check
 # README의 소스 설치 순서 그대로 설치하고 자가검사와 화면 캡처를 한다 (D171). 손으로만 시작한다.
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Mac to run on (the Intel one has no OCR packages, F11-4)
+        type: choice
+        default: macos-15
+        options: [macos-15, macos-26, macos-15-intel]
 
 permissions:
   contents: read
 
 jobs:
   check:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 30
     env:
       PYTHONUTF8: "1"
@@ -43,5 +49,5 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: macos-capture
+          name: ${{ inputs.runner }}-capture
           path: macos-capture

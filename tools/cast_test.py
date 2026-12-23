@@ -2701,6 +2701,29 @@ def _macos_cases(check: Callable[[str, bool, str], None]) -> None:
     check("서버를 켤 때 컴퓨터 이름을 DNS로 묻지 않음 (느린 DNS에서 창이 늦게 뜸, T35)", not asked_name, f"{asked_name}")
     from PySide6.QtWidgets import QPushButton
     from ui import macos as mac_mod
+    import ui.menus as menus_mod
+    menus_mod.sys = SimpleNamespace(platform="darwin")  # pyright: ignore[reportAttributeAccessIssue]
+    try:
+        w, *_ = _gui()
+        opts = w.acts.open_logs.associatedObjects()[-1]
+        row = next(a for a in opts.actions() if a.text() == "로그 기록 켜기")
+        names = [row.text()]
+        row.trigger()
+        names.append(row.text())
+        on = w.cfg.log_file
+        w._set_language("en")                           # pylint: disable=protected-access
+        names.append(row.text())
+        row.trigger()
+        names.append(row.text())
+        w._set_language("ko")                           # pylint: disable=protected-access
+        auto = [a.text() for a in opts.actions() if "자동 연결" in a.text()]
+        marks = [a.text() for a in opts.actions() if a.isCheckable()]
+        _close(w)
+    finally:
+        menus_mod.sys = sys
+    check("F11-7 macOS 옵션 메뉴는 체크 표시 대신 켜기·끄기로 보이고 누르면 바뀜 (D178)",
+          names == ["로그 기록 켜기", "로그 기록 끄기", "Turn off logging", "Turn on logging"] and on
+          and auto == ["시작 시 마지막 기기 자동 연결 " + ("끄기" if w.cfg.auto_connect else "켜기")] and not marks, f"{names}, {auto}, 체크 {marks}")
     runs, titles = [], []
     saved = (mw_mod.sys, mw_mod.subprocess, mac_mod.register_help_menu)
     mw_mod.sys = SimpleNamespace(platform="darwin")     # pyright: ignore[reportAttributeAccessIssue]

@@ -1,6 +1,7 @@
 """메뉴바: [메뉴] [옵션] [도움말]. 동작 연결은 MainWindow가 한다."""
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass
 
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
@@ -47,6 +48,23 @@ def _add(win: QMainWindow, menu: QMenu, text: str, shortcut: str | None = None,
     return act
 
 
+def _mac_switch(win: QMainWindow, menu: QMenu, act: QAction, turn_on: str, turn_off: str) -> None:
+    """macOS 메뉴는 꺼진 체크 항목에 아무 표시가 없어, 할 일을 이름으로 보이는 항목으로 바꿔 놓음 (D178)."""
+    if sys.platform != "darwin":
+        return
+    shown = QAction(win)
+    shown.setMenuRole(QAction.MenuRole.NoRole)
+    menu.insertAction(act, shown)
+    menu.removeAction(act)
+
+    def show() -> None:
+        shown.setText(tr(turn_off) if act.isChecked() else tr(turn_on))
+        shown.setEnabled(act.isEnabled())
+    shown.triggered.connect(lambda: act.trigger())
+    act.changed.connect(show)       # 켜짐·비활성·언어(글자)가 바뀔 때마다
+    show()
+
+
 def _menu(parent, key: str) -> QMenu:
     menu = parent.addMenu("")
     _TEXTS.append((menu.menuAction(), key))
@@ -70,6 +88,7 @@ def build_menus(win: QMainWindow, auto_connect: bool, log_file: bool,
 
     o = _menu(bar, N_("옵션"))
     auto = _add(win, o, N_("시작 시 마지막 기기 자동 연결"), checked=auto_connect)
+    _mac_switch(win, o, auto, N_("시작 시 마지막 기기 자동 연결 켜기"), N_("시작 시 마지막 기기 자동 연결 끄기"))
     t = _menu(o, N_("테마"))
     note = _add(win, t, N_("고대비가 켜져 있습니다. 시스템 설정에서 바꾸세요."))
     note.setEnabled(False)
@@ -92,6 +111,7 @@ def build_menus(win: QMainWindow, auto_connect: bool, log_file: bool,
         languages[code] = group.addAction(act)
     o.addSeparator()
     log = _add(win, o, N_("로그 기록"), checked=log_file)
+    _mac_switch(win, o, log, N_("로그 기록 켜기"), N_("로그 기록 끄기"))
     logs = _add(win, o, N_("로그 폴더 열기"))
     o.addSeparator()
     cache = _add(win, o, N_("캐시 비우기…"))

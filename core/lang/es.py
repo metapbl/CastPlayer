@@ -322,6 +322,14 @@ STRINGS: dict[str, str] = {
         'Idioma',
     '로그 기록':
         'Registro',
+    '시작 시 마지막 기기 자동 연결 켜기':
+        'Activar la conexión al último dispositivo al iniciar',
+    '시작 시 마지막 기기 자동 연결 끄기':
+        'Desactivar la conexión al último dispositivo al iniciar',
+    '로그 기록 켜기':
+        'Activar el registro',
+    '로그 기록 끄기':
+        'Desactivar el registro',
     '로그 폴더 열기':
         'Abrir carpeta de registros',
     '캐시 비우기…':

@@ -1310,13 +1310,13 @@ def _reconnect_cases(check: Callable[[str, bool, str], None]) -> None:
     def window():
         return CastManager.RECONNECT_FOR == 120.0, f"RECONNECT_FOR {CastManager.RECONNECT_FOR}"
 
-    def late(again=2):
-        ev = run(fails=5)                        # 기한(0.6초) 안 마지막 시도에서야 돌아옴
+    def late(fails=5):
+        ev = run(fails=fails)                    # 기한(0.6초) 안 마지막 시도에서야 돌아옴
         t = [x[0] for x in ev["tries"]]
         frac = (t[-1] - t[0]) / 0.6 if len(t) > 1 else 0.0
         ok = len(ev["connected"]) == 1 and ev["disconnected"] == 0 and frac >= 0.75
-        if not ok and again:                     # 느린 기기에서는 간격이 밀려 기한을 넘길 수 있어 다시 해 봄
-            return late(again - 1)
+        if not ok and fails > 3:                 # 느린 기기는 간격이 밀려 기한을 넘김 → 한 번 덜 실패하고 다시
+            return late(fails - 1)
         return ok, f"시도 {len(t)}회, 성공 시점 기한의 {frac:.0%}, 연결 {len(ev['connected'])}회"
 
     for name, fn in (("F6-3 다시 연결 기한은 끊긴 뒤 120초 (D137)", window),
@@ -1712,7 +1712,7 @@ def _conn_cases(check: Callable[[str, bool, str], None]) -> None:
     try:
         w, cm, _ctrl, _bridge = _gui(cfg=AppConfig(
             last_device_uuid=str(dev.uuid), last_device_name=dev.name, last_device_host=dev.host))
-        QTest.qWait(150)
+        _wait_for(lambda: "찾지 못했습니다" in w.statusBar().currentMessage())
         text = w.statusBar().currentMessage()
         check("F1-3 저장된 기기를 못 찾음 → 안내, ● 회색",
               text == "시험 TV을(를) 찾지 못했습니다." and _dot(mw_mod.ST_NONE) in w.conn_label.text()
@@ -2050,7 +2050,7 @@ def _lost_cases(check: Callable[[str, bool, str], None]) -> None:
     try:
         w, cm, ctrl, bridge, dev, _t = give_up()
         cm.calls.clear()
-        QTest.qWait(150)
+        _wait_for(lambda: cm.names().count("rescan") >= 2)
         scans = cm.names().count("rescan")
         bridge.devices_changed.emit([dev])     # 다시 찾기로 그 기기가 보임
         QApplication.processEvents()

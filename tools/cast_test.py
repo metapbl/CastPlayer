@@ -1463,6 +1463,7 @@ def _paths_cases(check: Callable[[str, bool, str], None]) -> None:
             p = paths_mod.ffmpeg_path()
             check("ffmpeg 찾기: bin이 PATH보다 먼저", p.parent == bin_, f"{p}")
             os.environ["PATH"] = ""
+            paths_mod.sys = SimpleNamespace(platform="win32")   # pyright: ignore[reportAttributeAccessIssue]  # Mac은 실제 Homebrew 폴더도 봄
             p = paths_mod.ffprobe_path()
             check("ffmpeg 찾기: 둘 다 없음 → 없는 경로", not p.is_file(), f"{p}")
             (bin_ / "ffmpeg").write_bytes(b"")

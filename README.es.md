@@ -91,7 +91,7 @@ Pega esta línea en Terminal:
 curl -fsSL https://raw.githubusercontent.com/metapbl/CastPlayer/main/tools/build_macos.sh | bash
 ```
 
-Instala Python 3.13 y ffmpeg si faltan, compila `CastPlayer.app` con el código actual (la rama main, que puede ser más reciente que la última versión publicada), la coloca en Aplicaciones y la abre. Para actualizar CastPlayer, ciérralo y ejecuta de nuevo la misma línea; los ajustes se conservan. La aplicación compilada no está firmada por Apple, así que úsala solo en el Mac que la compiló. La compilación solo se ha comprobado en Mac con Intel, todavía no en Apple Silicon.
+Instala Python 3.13 y ffmpeg si faltan, compila `CastPlayer.app` con el código actual (la rama main, que puede ser más reciente que la última versión publicada), la coloca en Aplicaciones y la abre. Para actualizar CastPlayer, ciérralo y ejecuta de nuevo la misma línea; los ajustes se conservan. La aplicación compilada no está firmada por Apple, así que úsala solo en el Mac que la compiló.
 
 Para ejecutarla desde el código fuente:
 

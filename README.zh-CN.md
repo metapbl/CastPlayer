@@ -91,7 +91,7 @@ python -m venv .venv
 curl -fsSL https://raw.githubusercontent.com/metapbl/CastPlayer/main/tools/build_macos.sh | bash
 ```
 
-它会在缺少 Python 3.13 和 ffmpeg 时进行安装，用当前源码（main 分支，可能比最新发布版更新）构建 `CastPlayer.app`，放入“应用程序”文件夹并打开。更新时，退出 CastPlayer 并再次运行同一行命令，设置会保留。构建的应用没有 Apple 签名，请只在构建它的 Mac 上使用。构建只在 Intel Mac 上验证过，尚未在 Apple Silicon 上验证。
+它会在缺少 Python 3.13 和 ffmpeg 时进行安装，用当前源码（main 分支，可能比最新发布版更新）构建 `CastPlayer.app`，放入“应用程序”文件夹并打开。更新时，退出 CastPlayer 并再次运行同一行命令，设置会保留。构建的应用没有 Apple 签名，请只在构建它的 Mac 上使用。
 
 如果要直接从源码运行：
 

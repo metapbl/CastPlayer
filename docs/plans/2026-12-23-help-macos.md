@@ -46,7 +46,7 @@ Test seam: 화면 없는 Qt로 띄운 `MainWindow`(가짜 TV)의 메뉴·F1과 �
   - 결과: 빌드 오류 없음, 모델 3개, 시험 흔적 없음, 같은 spec의 시험 exe가 PGS·VobSub 글자를 읽음, 개인 정보 0건, 폴더 353MB·zip 160.4MB. 실기기 시험 중 사용자 의견으로 지원 형식 표·용어 통일(D176) 뒤 다시 빌드함. pip-audit는 D167의 1건뿐(고친 버전 없음). MP3 음성을 HLS로 보낼 때의 표시를 "AAC 2ch로 변환"으로 고침
 - [ ] 6b. macOS 앱을 한 줄로 빌드 — `tools/build_macos.sh`, `CastPlayer.spec`, `core/paths.py`, README 6개 (D177) (after: 6)
   - Check: `--selftest` 통과(F11-6 저장 위치) | 두 macOS 실행기에서 빌드·실행·종료(F11-6) | Windows 1.5.0 다시 빌드
-  - 결과: Intel macOS 15 통과(실행 51364804413, 자가검사 178/178, 빌드·실행·종료·설정 유지). 창이 70초 늦게 뜨던 것을 고침(T35). Windows 다시 빌드 끝(자가검사 220/220). Apple Silicon은 GitHub에 빈 기기가 없어 대기 중
+  - 결과: Intel macOS 15 통과(실행 51364804413, 자가검사 178/178, 빌드·실행·종료·설정 유지). 창이 70초 늦게 뜨던 것을 고침(T35). Windows 다시 빌드 끝(자가검사 220/220). Apple Silicon macOS 15 통과(실행 51376134772: 빌드·실행·종료, 빌드한 앱이 그림 자막을 읽음). 자가검사는 218개 중 1개가 시험 쪽 문제(실제 Homebrew의 ffmpeg를 찾음)라 고침, Mac에서 다시 확인할 것. ffmpeg·Homebrew는 실행기에 이미 있었음. Intel용 ffmpeg는 SHA-256 대조를 넣음(실행기 확인 전)
 - [ ] 7. Acceptance — PRD F9-20·23·24·25, F11-1~5 (after: 6)
   - Check: 전체 시험 `.venv\Scripts\python -m tools.cast_test --selftest --log` 통과·25초 이내
   - Spec review: 문맥 없는 subagent에게 이 계획 파일, PRD F9·F11 절, `git diff {계획 시작 커밋}..`을 주고 빠진 것·요청 없이 더한 것·잘못 구현한 것을 받음. 실기기 시험 전에 함. 고친 것이 있으면 6번의 빌드를 다시 함

@@ -89,7 +89,7 @@ Paste this line into Terminal:
 curl -fsSL https://raw.githubusercontent.com/metapbl/CastPlayer/main/tools/build_macos.sh | bash
 ```
 
-It installs Python 3.13 and ffmpeg if they are missing, builds `CastPlayer.app` from the current source (the main branch, which can be newer than the latest release), puts it in Applications and opens it. To update CastPlayer, quit it and run the same line again; your settings are kept. The built app is not signed by Apple, so use it only on the Mac that built it. The build has been checked on Intel Macs only, not yet on Apple Silicon.
+It installs Python 3.13 and ffmpeg if they are missing, builds `CastPlayer.app` from the current source (the main branch, which can be newer than the latest release), puts it in Applications and opens it. To update CastPlayer, quit it and run the same line again; your settings are kept. The built app is not signed by Apple, so use it only on the Mac that built it.
 
 To run from source instead:
 

@@ -79,13 +79,19 @@ Añade `-v` para escribir un registro detallado (DEBUG) solo en esa ejecución.
 
 #### macOS
 
-Para usar CastPlayer como aplicación, pega esta línea en Terminal. Compila `CastPlayer.app` en tu propio Mac, la coloca en Aplicaciones y la abre. También instala Python 3.13 y ffmpeg si faltan, y puede pedir la contraseña del Mac.
+Para usar CastPlayer como aplicación, compílala en tu propio Mac con una sola línea. Antes de empezar:
+
+- **Solo Apple Silicon:** instala antes [Homebrew](https://brew.sh/) si no tienes ffmpeg.
+- En un Mac nuevo, una ventana pregunta si quieres instalar las herramientas de línea de comandos de Apple. Pulsa **Instalar** y espera. Puede tardar más de 10 minutos y, mientras tanto, Terminal no muestra nada nuevo.
+- Puede que se te pida la contraseña del Mac.
+
+Pega esta línea en Terminal:
 
 ```
 curl -fsSL https://raw.githubusercontent.com/metapbl/CastPlayer/main/tools/build_macos.sh | bash
 ```
 
-En un Mac con Apple Silicon, instala antes [Homebrew](https://brew.sh/) si no tienes ffmpeg. Para actualizar CastPlayer, ciérralo y ejecuta de nuevo la misma línea; los ajustes se conservan. La aplicación compilada no está firmada por Apple, así que úsala solo en el Mac que la compiló.
+Instala Python 3.13 y ffmpeg si faltan, compila `CastPlayer.app` con el código actual (la rama main, que puede ser más reciente que la última versión publicada), la coloca en Aplicaciones y la abre. Para actualizar CastPlayer, ciérralo y ejecuta de nuevo la misma línea; los ajustes se conservan. La aplicación compilada no está firmada por Apple, así que úsala solo en el Mac que la compiló. La compilación solo se ha comprobado en Mac con Intel, todavía no en Apple Silicon.
 
 Para ejecutarla desde el código fuente:
 

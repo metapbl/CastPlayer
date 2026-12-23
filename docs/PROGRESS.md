@@ -6,7 +6,7 @@
 - 히스토리를 새로 시작함(D041). 아래 완료 기록의 옛 커밋 해시는 저장소 밖 로컬 백업 `../CastPlayer-git-backup-2026-10-27`에만 있다
 
 ## 다음 할 일
-1. 계획 `docs/plans/2026-12-23-help-macos.md`: Windows 1.5.0 다시 빌드와 실기기 3항목 통과. 남은 것 — Apple Silicon 실행기에서 앱 빌드 확인(6b), Intel Mac 실기기 8항목(7)
+1. 계획 `docs/plans/2026-12-23-help-macos.md`: Windows 1.5.0 다시 빌드와 실기기 3항목 통과. 남은 것 — Apple Silicon 실행기에서 앱 빌드 확인(6b), macOS 26(Intel, VMware 가상 머신) 시험 8항목(7)
 2. 통과하면 GitHub Releases 1.5.0 공개(묻기)
 3. 화면 멈춤 감시(D077): 다시 멈추면 강제 종료 뒤 다시 켜기 전에 `logs/castplayer.log`의 `Timeout` 아래 스택으로 원인 판단
 4. 보류 질문: O106(쓰기 오류 원인만 남음, 다시 끊기면 `-v` 로그 보존)

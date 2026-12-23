@@ -77,13 +77,19 @@ Add `-v` to write a detailed (DEBUG) log for that run only.
 
 #### macOS
 
-To get CastPlayer as an app, paste this line into Terminal. It builds `CastPlayer.app` on your own Mac, puts it in Applications and opens it. It also installs Python 3.13 and ffmpeg if they are missing, and may ask for your Mac password.
+To get CastPlayer as an app, build it on your own Mac with one line. Before you start:
+
+- **Apple Silicon only:** install [Homebrew](https://brew.sh/) first, unless ffmpeg is already installed.
+- On a new Mac, a window asks to install Apple's Command Line Tools. Click **Install** and wait. This can take more than 10 minutes, and Terminal shows nothing new meanwhile.
+- You may be asked for your Mac password.
+
+Paste this line into Terminal:
 
 ```
 curl -fsSL https://raw.githubusercontent.com/metapbl/CastPlayer/main/tools/build_macos.sh | bash
 ```
 
-On a Mac with Apple Silicon, install [Homebrew](https://brew.sh/) first unless ffmpeg is already installed. To update CastPlayer, quit it and run the same line again; your settings are kept. The built app is not signed by Apple, so use it only on the Mac that built it.
+It installs Python 3.13 and ffmpeg if they are missing, builds `CastPlayer.app` from the current source (the main branch, which can be newer than the latest release), puts it in Applications and opens it. To update CastPlayer, quit it and run the same line again; your settings are kept. The built app is not signed by Apple, so use it only on the Mac that built it. The build has been checked on Intel Macs only, not yet on Apple Silicon.
 
 To run from source instead:
 

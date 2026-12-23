@@ -52,7 +52,7 @@ Test seam: 화면 없는 Qt로 띄운 `MainWindow`(가짜 TV)의 메뉴·F1과 �
   - Spec review: 문맥 없는 subagent에게 이 계획 파일, PRD F9·F11 절, `git diff {계획 시작 커밋}..`을 주고 빠진 것·요청 없이 더한 것·잘못 구현한 것을 받음. 실기기 시험 전에 함. 고친 것이 있으면 6번의 빌드를 다시 함
   - Spec review 결과(빌드 전에 함): 코드 버그 0건. README의 Python 3.13 설치 누락(Apple Silicon·Intel), OCR 시간, fn 키, CPU 재인코딩, AI 번역 안내를 고침. 남긴 것: 도움말 글에 macOS 로컬 네트워크 권한 없음(README에는 있음), 방화벽 문장이 Windows 기준
   - Device (Windows, 빌드한 exe): ① F1로 도움말이 뜨고 본 창을 계속 쓸 수 있음 ② 주제 8개가 읽히고 다크·라이트가 자연스러움 ③ 썸네일이 뜬 뒤에도 긴 파일 이름 끝이 보임 — 2026-12-24 다시 빌드한 1.5.0에서 3개 모두 예
-  - Device (Intel Mac, macOS 15, 빌드한 앱, 로그 기록 켬): ① README의 한 줄로 앱이 빌드되고 켜짐 ② 기기가 검색되고 연결됨 ③ 재생·탐색·텍스트 자막·정지가 Windows와 같음 ④ 그림 자막은 회색 "지원 안 함" ⑤ F1로 도움말, ⇧⌘/로 도움말 메뉴가 펼쳐짐(언어를 바꾼 뒤에도) ⑥ 아이콘·한글이 깨지지 않음 ⑦ 로그 폴더 열기가 Finder로 열림 ⑧ 종료 뒤 `pgrep ffmpeg`에 아무것도 없음
+  - Device (macOS 26, Intel, VMware 가상 머신에 새로 설치, 빌드한 앱, 로그 기록 켬): ① README의 한 줄로 앱이 빌드되고 켜짐 ② 기기가 검색되고 연결됨 ③ 재생·탐색·텍스트 자막·정지가 Windows와 같음 ④ 그림 자막은 회색 "지원 안 함" ⑤ F1로 도움말, ⇧⌘/로 도움말 메뉴가 펼쳐짐(언어를 바꾼 뒤에도) ⑥ 아이콘·한글이 깨지지 않음 ⑦ 로그 폴더 열기가 Finder로 열림 ⑧ 종료 뒤 `pgrep ffmpeg`에 아무것도 없음
   - 통과하면 GitHub Releases 공개 글을 보여 주고 공개 여부를 묻는다
 
 ## Self-review

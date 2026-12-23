@@ -79,13 +79,19 @@ python -m venv .venv
 
 #### macOS
 
-要作为应用使用，请把下面这一行粘贴到终端。它会在你自己的 Mac 上构建 `CastPlayer.app`，放入“应用程序”文件夹并打开。如果缺少 Python 3.13 和 ffmpeg，也会一并安装，可能会要求输入 Mac 密码。
+要作为应用使用，用一行命令在你自己的 Mac 上构建。开始之前：
+
+- **仅 Apple Silicon：** 如果尚未安装 ffmpeg，请先安装 [Homebrew](https://brew.sh/)。
+- 在新的 Mac 上，会弹出窗口询问是否安装 Apple 的命令行工具。请点击**安装**并等待。这可能需要 10 分钟以上，期间终端不会显示新内容。
+- 可能会要求输入 Mac 密码。
+
+把下面这一行粘贴到终端：
 
 ```
 curl -fsSL https://raw.githubusercontent.com/metapbl/CastPlayer/main/tools/build_macos.sh | bash
 ```
 
-在 Apple Silicon Mac 上，如果尚未安装 ffmpeg，请先安装 [Homebrew](https://brew.sh/)。更新时，退出 CastPlayer 并再次运行同一行命令，设置会保留。构建的应用没有 Apple 签名，请只在构建它的 Mac 上使用。
+它会在缺少 Python 3.13 和 ffmpeg 时进行安装，用当前源码（main 分支，可能比最新发布版更新）构建 `CastPlayer.app`，放入“应用程序”文件夹并打开。更新时，退出 CastPlayer 并再次运行同一行命令，设置会保留。构建的应用没有 Apple 签名，请只在构建它的 Mac 上使用。构建只在 Intel Mac 上验证过，尚未在 Apple Silicon 上验证。
 
 如果要直接从源码运行：
 

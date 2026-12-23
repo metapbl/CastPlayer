@@ -79,13 +79,19 @@ python -m venv .venv
 
 #### macOS
 
-앱으로 쓰려면 터미널에 다음 한 줄을 붙여넣으세요. 자기 Mac에서 `CastPlayer.app`을 빌드해 응용 프로그램 폴더에 넣고 실행합니다. Python 3.13과 ffmpeg가 없으면 함께 설치하며, Mac 암호를 물을 수 있습니다.
+앱으로 쓰려면 명령 한 줄로 자기 Mac에서 빌드합니다. 시작하기 전에 확인하세요.
+
+- **Apple Silicon만 해당:** ffmpeg가 없으면 [Homebrew](https://brew.sh/)를 먼저 설치하세요.
+- 새 Mac에서는 Apple 명령줄 도구를 설치하겠냐는 창이 뜹니다. **설치**를 누르고 기다리세요. 10분 넘게 걸릴 수 있고, 그동안 터미널에는 새 글자가 나오지 않습니다.
+- Mac 암호를 물을 수 있습니다.
+
+터미널에 다음 한 줄을 붙여넣으세요.
 
 ```
 curl -fsSL https://raw.githubusercontent.com/metapbl/CastPlayer/main/tools/build_macos.sh | bash
 ```
 
-Apple Silicon Mac에 ffmpeg가 없으면 [Homebrew](https://brew.sh/)를 먼저 설치하세요. 새 버전으로 바꿀 때는 CastPlayer를 끄고 같은 줄을 다시 실행합니다. 설정은 그대로 남습니다. 빌드한 앱에는 Apple 서명이 없으니 빌드한 Mac에서만 쓰세요.
+Python 3.13과 ffmpeg가 없으면 설치하고, 지금 소스(main 브랜치, 최신 릴리스보다 새것일 수 있음)로 `CastPlayer.app`을 빌드해 응용 프로그램 폴더에 넣고 실행합니다. 새 버전으로 바꿀 때는 CastPlayer를 끄고 같은 줄을 다시 실행합니다. 설정은 그대로 남습니다. 빌드한 앱에는 Apple 서명이 없으니 빌드한 Mac에서만 쓰세요. 빌드는 Intel Mac에서만 확인했고, Apple Silicon에서는 아직 확인하지 못했습니다.
 
 소스에서 바로 실행하려면:
 

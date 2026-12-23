@@ -5,7 +5,9 @@
 set -euo pipefail
 
 PY_VERSION=3.13.17        # last 3.13 checked to have an installer on python.org
-FFMPEG_VERSION=9.1
+FFMPEG_VERSION=9.1        # change the two SHA-256 values below together with it
+FFMPEG_SHA256=9962f7b3c01af9ac89673c91df9ef998343a280ac0857c295e2d2a301820598a
+FFPROBE_SHA256=fe81b028c213d6387a5c6b315692b3ceddcd31eb6dae55bbcae257a862573918
 DATA="$HOME/Library/Application Support/CastPlayer"
 
 say() { printf '\n==> %s\n' "$1"; }
@@ -46,6 +48,9 @@ main() {
             mkdir -p "$DATA/bin"
             for tool in ffmpeg ffprobe; do
                 curl -fL -o "$work/$tool.zip" "https://evermeet.cx/ffmpeg/$tool-$FFMPEG_VERSION.zip"
+                sha=$FFMPEG_SHA256; [ $tool = ffmpeg ] || sha=$FFPROBE_SHA256
+                echo "$sha  $work/$tool.zip" | shasum -a 256 -c - \
+                    || die "$tool.zip is not the file this script was checked with."
                 unzip -oq "$work/$tool.zip" -d "$DATA/bin"
             done
         fi

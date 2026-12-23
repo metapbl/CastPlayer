@@ -77,13 +77,13 @@ Add `-v` to write a detailed (DEBUG) log for that run only.
 
 #### macOS
 
-1. Install Python 3.13 and ffmpeg. On a Mac with Apple Silicon, use Homebrew:
+1. Install Python 3.13 and ffmpeg. On a Mac with Apple Silicon, use [Homebrew](https://brew.sh/):
 
    ```
-   brew install ffmpeg
+   brew install python@3.13 ffmpeg
    ```
 
-   On an Intel Mac, Homebrew would compile ffmpeg for hours. Put the ready-made files from [evermeet.cx](https://evermeet.cx/ffmpeg/), the macOS builds that ffmpeg.org links to, into the `bin/` folder instead. In the source folder:
+   On an Intel Mac, Homebrew would compile them for hours. Install Python 3.13 with the installer from [python.org](https://www.python.org/downloads/macos/), and put the ready-made files from [evermeet.cx](https://evermeet.cx/ffmpeg/), the macOS builds that ffmpeg.org links to, into the `bin/` folder instead. In the source folder:
 
    ```
    mkdir -p bin
@@ -105,7 +105,7 @@ Add `-v` to write a detailed (DEBUG) log for that run only.
 
 On first run, macOS asks whether to allow finding devices on local networks. Choose **Allow**, or no TV is found. You can change this later in System Settings → Privacy & Security → Local Network.
 
-On macOS 14 and on Intel Macs the OCR packages are skipped, and image subtitles appear greyed out as "not supported". Everything else works the same.
+On macOS 14 and on Intel Macs the OCR packages are skipped, and image subtitles appear greyed out as "not supported". Video that must be re-encoded always uses the CPU. Everything else works the same.
 
 ## Usage
 
@@ -119,6 +119,7 @@ If your device does not appear, use **Menu → Add device by IP…** and enter t
 
 On first start the app follows the system display language, and uses English if that language is not one of the six.
 Change it in **Options → Language**. The change applies at once, without restarting.
+The texts were written in Korean and translated by AI. Corrections are welcome in GitHub Issues.
 
 ### Shortcuts
 
@@ -135,7 +136,7 @@ Change it in **Options → Language**. The change applies at once, without resta
 | Ctrl+Q | Quit |
 | Shift+click | Subtitle sync buttons in 0.1-second steps |
 
-On a Mac, use ⌘ instead of Ctrl.
+On a Mac, use ⌘ instead of Ctrl. If F1 or F5 changes the screen brightness or another setting, hold fn as well.
 
 ### Casting modes
 
@@ -149,7 +150,7 @@ Audio is sent as is when it is AAC; anything else is converted to 2-channel AAC.
 
 ## Limitations
 
-- Image subtitles are converted to text with OCR the first time one is selected, automatically or by you (about a minute for a feature film, in the background while it plays). Letters are occasionally wrong and ellipses (…) are often dropped. DVB subtitles inside a video are not supported and appear greyed out. The bundled models read the six UI languages; other scripts (e.g. Thai) show "Cannot convert this language".
+- Image subtitles are converted to text with OCR the first time one is selected, automatically or by you (usually 1–2 minutes for a feature film, in the background while it plays). Letters are occasionally wrong and ellipses (…) are often dropped. DVB subtitles inside a video are not supported and appear greyed out. The bundled models read the six UI languages; other scripts (e.g. Thai) show "Cannot convert this language".
 - Only the Chromecast's Default Media Receiver is used. Stopping closes only that app, so other apps (such as YouTube) are left alone. However, casting a video while YouTube is playing replaces YouTube, so after you stop, the TV returns to its home screen.
 
 ## Files

@@ -25,12 +25,13 @@ jobs:
           persist-credentials: false
 
       - uses: actions/setup-python@v5
+        if: inputs.runner == 'macos-15-intel'
         with:
           python-version: "3.13"
 
-      - name: Install ffmpeg
+      - name: Install Python and ffmpeg, as in the README
         if: inputs.runner != 'macos-15-intel'
-        run: brew install ffmpeg
+        run: brew install python@3.13 ffmpeg
 
       # Homebrew는 Intel용 완성 파일을 더 만들지 않아 몇 시간씩 컴파일한다 (D175)
       - name: Install ffmpeg on an Intel Mac, as in the README
@@ -44,7 +45,7 @@ jobs:
 
       - name: Install as in the README
         run: |
-          python -m venv .venv
+          python3.13 -m venv .venv
           .venv/bin/pip install -r requirements.txt
           .venv/bin/pip install --no-deps pgsrip==0.4.0
           .venv/bin/python -m core.ocr --fetch

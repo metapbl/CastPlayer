@@ -79,13 +79,13 @@ python -m venv .venv
 
 #### macOS
 
-1. Python 3.13과 ffmpeg를 설치합니다. Apple Silicon Mac은 Homebrew로 설치합니다.
+1. Python 3.13과 ffmpeg를 설치합니다. Apple Silicon Mac은 [Homebrew](https://brew.sh/)로 설치합니다.
 
    ```
-   brew install ffmpeg
+   brew install python@3.13 ffmpeg
    ```
 
-   Intel Mac에서는 Homebrew가 ffmpeg를 몇 시간 동안 직접 컴파일합니다. 대신 ffmpeg.org가 macOS용으로 연결해 둔 [evermeet.cx](https://evermeet.cx/ffmpeg/)의 완성 파일을 `bin/` 폴더에 넣으세요. 소스 폴더에서:
+   Intel Mac에서는 Homebrew가 몇 시간 동안 직접 컴파일합니다. Python 3.13은 [python.org](https://www.python.org/downloads/macos/)의 설치 파일로 설치하고, ffmpeg는 ffmpeg.org가 macOS용으로 연결해 둔 [evermeet.cx](https://evermeet.cx/ffmpeg/)의 완성 파일을 `bin/` 폴더에 넣으세요. 소스 폴더에서:
 
    ```
    mkdir -p bin
@@ -107,7 +107,7 @@ python -m venv .venv
 
 처음 실행하면 macOS가 로컬 네트워크의 기기를 찾도록 허용할지 묻습니다. **허용**을 누르지 않으면 TV를 찾지 못합니다. 나중에 시스템 설정 → 개인정보 보호 및 보안 → 로컬 네트워크에서 바꿀 수 있습니다.
 
-macOS 14와 Intel Mac에서는 OCR 패키지를 건너뛰고, 그림 자막은 "지원 안 함"으로 회색으로 보입니다. 나머지는 똑같이 동작합니다.
+macOS 14와 Intel Mac에서는 OCR 패키지를 건너뛰고, 그림 자막은 "지원 안 함"으로 회색으로 보입니다. 재인코딩이 필요한 영상은 항상 CPU로 변환합니다. 나머지는 똑같이 동작합니다.
 
 ## 사용법
 
@@ -121,6 +121,7 @@ macOS 14와 Intel Mac에서는 OCR 패키지를 건너뛰고, 그림 자막은 "
 
 처음 실행하면 시스템 표시 언어를 따르고, 6개 언어에 없으면 English로 보입니다.
 **옵션 → 언어**에서 바꿀 수 있고, 다시 켜지 않아도 바로 바뀝니다.
+한국어가 원문이고 나머지 언어는 AI로 번역했습니다. 어색한 곳은 GitHub Issues로 알려 주세요.
 
 ### 단축키
 
@@ -137,7 +138,7 @@ macOS 14와 Intel Mac에서는 OCR 패키지를 건너뛰고, 그림 자막은 "
 | Ctrl+Q | 프로그램 종료 |
 | Shift+클릭 | 자막 싱크 버튼을 0.1초 단위로 |
 
-Mac에서는 Ctrl 대신 ⌘를 씁니다.
+Mac에서는 Ctrl 대신 ⌘를 씁니다. F1이나 F5를 눌렀을 때 화면 밝기 등이 바뀌면 fn을 함께 누르세요.
 
 ### 송출 방식
 
@@ -151,7 +152,7 @@ Mac에서는 Ctrl 대신 ⌘를 씁니다.
 
 ## 한계
 
-- 그림 자막은 처음 선택될 때(자동 선택 포함) OCR로 글자로 바꿉니다(영화 한 편에 1분 안팎, 재생하면서 뒤에서). 글자가 가끔 틀리고 말줄임표(…)는 자주 빠집니다. 영상 안에 든 DVB 자막은 지원하지 않아 회색으로 보입니다. 동봉 모델은 화면 언어 6개를 읽고, 그 밖의 문자(태국어 등)는 "이 언어는 변환 못 함"으로 보입니다.
+- 그림 자막은 처음 선택될 때(자동 선택 포함) OCR로 글자로 바꿉니다(영화 한 편에 보통 1~2분, 재생하면서 뒤에서). 글자가 가끔 틀리고 말줄임표(…)는 자주 빠집니다. 영상 안에 든 DVB 자막은 지원하지 않아 회색으로 보입니다. 동봉 모델은 화면 언어 6개를 읽고, 그 밖의 문자(태국어 등)는 "이 언어는 변환 못 함"으로 보입니다.
 - Chromecast의 기본 미디어 수신 앱만 씁니다. 정지하면 그 앱만 종료하므로 다른 앱(유튜브 등)은 건드리지 않습니다. 다만 유튜브를 보던 중에 이 프로그램으로 동영상을 보내면 유튜브 자리를 대신하므로, 정지한 뒤에는 TV 홈 화면으로 돌아갑니다.
 
 ## 파일 위치

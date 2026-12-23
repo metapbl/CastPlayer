@@ -79,13 +79,13 @@ Añade `-v` para escribir un registro detallado (DEBUG) solo en esa ejecución.
 
 #### macOS
 
-1. Instala Python 3.13 y ffmpeg. En un Mac con Apple Silicon, usa Homebrew:
+1. Instala Python 3.13 y ffmpeg. En un Mac con Apple Silicon, usa [Homebrew](https://brew.sh/):
 
    ```
-   brew install ffmpeg
+   brew install python@3.13 ffmpeg
    ```
 
-   En un Mac con Intel, Homebrew tardaría horas en compilar ffmpeg. En su lugar, pon en la carpeta `bin/` los archivos ya compilados de [evermeet.cx](https://evermeet.cx/ffmpeg/), los que enlaza ffmpeg.org para macOS. En la carpeta del código fuente:
+   En un Mac con Intel, Homebrew tardaría horas en compilarlos. Instala Python 3.13 con el instalador de [python.org](https://www.python.org/downloads/macos/) y pon en la carpeta `bin/` los archivos de ffmpeg ya compilados de [evermeet.cx](https://evermeet.cx/ffmpeg/), los que enlaza ffmpeg.org para macOS. En la carpeta del código fuente:
 
    ```
    mkdir -p bin
@@ -107,7 +107,7 @@ Añade `-v` para escribir un registro detallado (DEBUG) solo en esa ejecución.
 
 En el primer inicio, macOS pregunta si se permite buscar dispositivos en la red local. Elige **Permitir**; si no, no se encontrará el televisor. Puedes cambiarlo después en Ajustes del Sistema → Privacidad y seguridad → Red local.
 
-En macOS 14 y en los Mac con Intel se omiten los paquetes de OCR, y los subtítulos de imagen aparecen en gris como "no compatible". Todo lo demás funciona igual.
+En macOS 14 y en los Mac con Intel se omiten los paquetes de OCR, y los subtítulos de imagen aparecen en gris como "no compatible". El vídeo que haya que recodificar usa siempre la CPU. Todo lo demás funciona igual.
 
 ## Uso
 
@@ -121,6 +121,7 @@ Si tu dispositivo no aparece, usa **Menú → Añadir dispositivo por IP…** e 
 
 En el primer inicio, la aplicación sigue el idioma de visualización del sistema y usa English si ese idioma no es uno de los seis.
 Cámbialo en **Opciones → Idioma**. El cambio se aplica al momento, sin reiniciar.
+Los textos se escribieron en coreano y se tradujeron con IA. Las correcciones son bienvenidas en GitHub Issues.
 
 ### Atajos de teclado
 
@@ -137,7 +138,7 @@ Cámbialo en **Opciones → Idioma**. El cambio se aplica al momento, sin reinic
 | Ctrl+Q | Salir |
 | Mayús+clic | Botones de sincronía de subtítulos en pasos de 0,1 s |
 
-En un Mac, usa ⌘ en lugar de Ctrl.
+En un Mac, usa ⌘ en lugar de Ctrl. Si F1 o F5 cambian el brillo de la pantalla u otro ajuste, mantén pulsada también la tecla fn.
 
 ### Modos de envío
 
@@ -151,7 +152,7 @@ El audio se envía tal cual si es AAC; cualquier otro se convierte a AAC de 2 ca
 
 ## Limitaciones
 
-- Los subtítulos de imagen se convierten a texto con OCR la primera vez que se seleccionan, también de forma automática (alrededor de un minuto por película, en segundo plano mientras se reproduce). A veces hay letras erróneas y los puntos suspensivos (…) suelen perderse. Los subtítulos DVB dentro del vídeo no son compatibles y aparecen en gris. Los modelos incluidos leen los seis idiomas de la interfaz; otras escrituras (p. ej., tailandés) muestran "No se puede convertir este idioma".
+- Los subtítulos de imagen se convierten a texto con OCR la primera vez que se seleccionan, también de forma automática (normalmente 1 o 2 minutos por película, en segundo plano mientras se reproduce). A veces hay letras erróneas y los puntos suspensivos (…) suelen perderse. Los subtítulos DVB dentro del vídeo no son compatibles y aparecen en gris. Los modelos incluidos leen los seis idiomas de la interfaz; otras escrituras (p. ej., tailandés) muestran "No se puede convertir este idioma".
 - Solo se usa el Default Media Receiver del Chromecast. Al detener se cierra solo esa aplicación, así que las demás (como YouTube) no se tocan. Sin embargo, si envías un vídeo mientras se reproduce YouTube, este lo reemplaza, de modo que al detener el televisor vuelve a la pantalla de inicio.
 
 ## Archivos

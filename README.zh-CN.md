@@ -79,13 +79,13 @@ python -m venv .venv
 
 #### macOS
 
-1. 安装 Python 3.13 和 ffmpeg。Apple Silicon Mac 使用 Homebrew：
+1. 安装 Python 3.13 和 ffmpeg。Apple Silicon Mac 使用 [Homebrew](https://brew.sh/)：
 
    ```
-   brew install ffmpeg
+   brew install python@3.13 ffmpeg
    ```
 
-   在 Intel Mac 上，Homebrew 会花几个小时编译 ffmpeg。请改用 ffmpeg.org 为 macOS 链接的 [evermeet.cx](https://evermeet.cx/ffmpeg/) 的现成文件，放入 `bin/` 文件夹。在源码文件夹中：
+   在 Intel Mac 上，Homebrew 会花几个小时编译。请用 [python.org](https://www.python.org/downloads/macos/) 的安装程序安装 Python 3.13，ffmpeg 则使用 ffmpeg.org 为 macOS 链接的 [evermeet.cx](https://evermeet.cx/ffmpeg/) 的现成文件，放入 `bin/` 文件夹。在源码文件夹中：
 
    ```
    mkdir -p bin
@@ -107,7 +107,7 @@ python -m venv .venv
 
 首次运行时，macOS 会询问是否允许查找本地网络中的设备。请选择**允许**，否则找不到电视。之后可以在 系统设置 → 隐私与安全性 → 本地网络 中更改。
 
-在 macOS 14 和 Intel Mac 上会跳过 OCR 软件包，图像字幕显示为灰色的"不支持"。其他功能相同。
+在 macOS 14 和 Intel Mac 上会跳过 OCR 软件包，图像字幕显示为灰色的"不支持"。需要重新编码的视频始终使用 CPU。其他功能相同。
 
 ## 使用方法
 
@@ -121,6 +121,7 @@ python -m venv .venv
 
 首次启动时跟随系统显示语言；如果该语言不在这六种之中，则使用 English。
 可在 **选项 → 语言** 中更改，无需重启即可立即生效。
+界面文字以韩语编写，其他语言由 AI 翻译。如有不妥之处，欢迎在 GitHub Issues 中指出。
 
 ### 快捷键
 
@@ -137,7 +138,7 @@ python -m venv .venv
 | Ctrl+Q | 退出 |
 | Shift+单击 | 字幕同步按钮改为 0.1 秒步进 |
 
-在 Mac 上用 ⌘ 代替 Ctrl。
+在 Mac 上用 ⌘ 代替 Ctrl。如果按 F1 或 F5 时改变的是屏幕亮度等设置，请同时按住 fn。
 
 ### 投放方式
 
@@ -151,7 +152,7 @@ python -m venv .venv
 
 ## 限制
 
-- 图像字幕在第一次被选中时（包括自动选择）用 OCR 转换为文字（一部电影约一分钟，播放时在后台进行）。偶尔会认错字，省略号（…）常会丢失。视频内的 DVB 字幕不受支持，显示为灰色。随附模型可识别六种界面语言，其他文字（如泰语）显示"无法转换此语言"。
+- 图像字幕在第一次被选中时（包括自动选择）用 OCR 转换为文字（一部电影通常需要 1～2 分钟，播放时在后台进行）。偶尔会认错字，省略号（…）常会丢失。视频内的 DVB 字幕不受支持，显示为灰色。随附模型可识别六种界面语言，其他文字（如泰语）显示"无法转换此语言"。
 - 只使用 Chromecast 的默认媒体接收器。停止时只关闭该应用，不影响其他应用（如 YouTube）。但如果在播放 YouTube 时用本程序投放视频，会取代 YouTube，因此停止后电视会回到主屏幕。
 
 ## 文件位置

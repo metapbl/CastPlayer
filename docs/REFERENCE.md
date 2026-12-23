@@ -30,7 +30,7 @@
 - `core/subtitles.py` — 인코딩 판별 UTF-16 BOM → UTF-8 BOM → UTF-8 → CP949 → charset-normalizer, SRT/SMI/ASS 파서, `SubtitleSet.auto_select`, `text_style(scale)`
 - `core/player.py` — `PlaybackController`: load, play, seek, set_audio, select_subtitle, set_subtitle_scale, adjust_subtitle_delay(wait), `mark_lost`/`recover`/`forget_lost`(세대 번호 `_lost_gen`), stop, shutdown
 - `ui/main_window.py` — 상수 `AUTO_HOST_FALLBACK_MS`=8000, `RECONNECT_WINDOW`=30, `SEEK_STEP`=5, `SEEK_COALESCE_MS`=300, `VOL_STEP`=5. 연결 흐름: `_connect`, `_connect_selected`(`_reconnect_uuid=None`), `_on_connected`(resume이면 `ctrl.recover()`), `_on_lost`, `_on_disconnected`(곧바로 `ctrl.shutdown()` → `cm.rescan()`), `_reconnect_timeout`
-- `ui/widgets.py` — `SeekSlider`(드래그 중 미리보기, 키보드 포커스 없음), `fmt_time`. `ui/dialogs.py` — `APP_VERSION`
+- `ui/widgets.py` — `SeekSlider`(드래그 중 미리보기, 키보드 포커스 없음), `fmt_time`. `ui/dialogs.py` — `APP_VERSION`. `ui/help.py` — 도움말 창과 주제 8개 글(D168). `ui/macos.py` — macOS 아이콘, 도움말 메뉴 등록(D170)
 - `tools/cast_test.py` — 명령 p, r, s, o, g 초, a 번호, t, c 번호, y 초, z 배율, v 볼륨, m on|off, i, x(연결 끊기), q. `--selftest`(player 11건 + manager 10건), `--droptest`(장면 3개), `--log`, `-v` 압축(`_CompactFilter`), `-vv` 원본
 
 ## R§2 외부 사양·제약

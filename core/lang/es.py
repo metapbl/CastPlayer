@@ -151,12 +151,6 @@ STRINGS: dict[str, str] = {
         'Botones de sincronía de subtítulos en pasos de 0,1 s',
     '지원 형식':
         'Formatos compatibles',
-    '내장 텍스트 자막':
-        'Subtítulos de texto incrustados',
-    '그림 자막은 글자로 바꿔 보냄':
-        'Los subtítulos de imagen se convierten a texto',
-    '영상 안의 DVB는 안 됨':
-        'DVB dentro del vídeo no es compatible',
     '송출 방식':
         'Método de envío',
     '도움말':
@@ -466,9 +460,33 @@ STRINGS: dict[str, str] = {
     '문제 알리기 (GitHub Issues)':
         'Informar de un problema (GitHub Issues)',
     '대부분 그대로':
-        'casi siempre se mantiene',
-    '등은 스테레오로 바꿈 (그대로 보내는 mp4의 MP3는 제외)':
-        'etc. se convierten a estéreo (excepto MP3 en un mp4 enviado directamente)',
+        'Casi siempre se mantiene',
     '불러오기·음성 변경 취소':
         'Cancelar la carga o el cambio de audio',
+    '가장 흔한 형식. H.264나 HEVC 영상이면 대부분 {direct}':
+        'El formato más común. Vídeo H.264 o HEVC: normalmente {direct}',
+    '영화에 많이 쓰는 형식. H.264나 HEVC 영상이면 {remux}, 화질은 그대로':
+        'Habitual en películas. Vídeo H.264 o HEVC: {remux}, sin cambiar la calidad de imagen',
+    '아이폰이나 카메라로 찍은 영상. mkv와 같음':
+        'Vídeo grabado con un iPhone o una cámara. Igual que mkv',
+    '방송 녹화나 블루레이 영상. H.264나 HEVC면 mkv와 같고, MPEG-2면 {transcode}':
+        'Grabaciones de TV y Blu-ray. H.264 o HEVC: igual que mkv. MPEG-2: {transcode}',
+    '웹에서 쓰는 형식. VP9이나 AV1 영상이라 {transcode}':
+        'Se usa en la web. El vídeo es VP9 o AV1, por eso: {transcode}',
+    '오래된 형식. 대부분 {transcode}':
+        'Formatos antiguos. Normalmente {transcode}',
+    'TV에 글자로 표시':
+        'Se muestran en el televisor como texto',
+    '영상 안의 글자 자막':
+        'Subtítulos de texto dentro del vídeo',
+    '그림을 글자로 바꿔 표시':
+        'Las imágenes se convierten a texto',
+    '영상 안의 DVB':
+        'DVB dentro del vídeo',
+    'mp4를 그대로 보낼 때만 그대로, 나머지는 스테레오로 바꿈':
+        'Se mantiene solo si el mp4 se envía directamente; si no, se convierte a estéreo',
+    'Dolby, DTS, FLAC, Opus 등':
+        'Dolby, DTS, FLAC, Opus, etc.',
+    '스테레오로 바꿈':
+        'Se convierte a estéreo',
 }

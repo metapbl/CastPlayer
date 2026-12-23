@@ -85,15 +85,34 @@ TOPICS = (   # (제목, 문단들)
 )
 
 
+FORMATS = (   # (종류, (형식, 설명)들). 여는 영상 확장자가 모두 있는지는 자가검사가 확인한다
+    (N_("영상"), (
+        ("mp4, m4v", N_("가장 흔한 형식. H.264나 HEVC 영상이면 대부분 {direct}")),
+        ("mkv", N_("영화에 많이 쓰는 형식. H.264나 HEVC 영상이면 {remux}, 화질은 그대로")),
+        ("mov", N_("아이폰이나 카메라로 찍은 영상. mkv와 같음")),
+        ("ts, m2ts", N_("방송 녹화나 블루레이 영상. H.264나 HEVC면 mkv와 같고, MPEG-2면 {transcode}")),
+        ("webm", N_("웹에서 쓰는 형식. VP9이나 AV1 영상이라 {transcode}")),
+        ("avi, wmv, flv, mpg, mpeg", N_("오래된 형식. 대부분 {transcode}")))),
+    (N_("자막"), (
+        (", ".join(e.lstrip(".") for e in SUB_EXTS), N_("TV에 글자로 표시")),
+        (N_("영상 안의 글자 자막"), N_("TV에 글자로 표시")),
+        ("sup, idx, PGS, VobSub", N_("그림을 글자로 바꿔 표시")),
+        (N_("영상 안의 DVB"), N_("지원 안 함")))),
+    (N_("음성"), (
+        ("AAC", N_("대부분 그대로")),
+        ("MP3", N_("mp4를 그대로 보낼 때만 그대로, 나머지는 스테레오로 바꿈")),
+        (N_("Dolby, DTS, FLAC, Opus 등"), N_("스테레오로 바꿈")))),
+)
+
+
 def _p(*lines: str) -> str:
     return "<p>" + "<br>".join(lines) + "</p>"
 
 
 class HelpWindow(QDialog):
-    def __init__(self, parent: QWidget, video_exts: tuple[str, ...],
-                 shortcuts: Callable[[], list[tuple[str, str]]]) -> None:
+    def __init__(self, parent: QWidget, shortcuts: Callable[[], list[tuple[str, str]]]) -> None:
         super().__init__(parent)
-        self._video_exts, self._shortcuts = video_exts, shortcuts
+        self._shortcuts = shortcuts
         self.topics = QListWidget()
         self.browser = QTextBrowser()
         self.browser.setOpenExternalLinks(True)
@@ -153,6 +172,19 @@ class HelpWindow(QDialog):
     def _page(title: str, body: str) -> str:
         return f"<h3>{html.escape(title)}</h3>{body}"
 
+    @staticmethod
+    def _formats(names: dict[str, str]) -> str:
+        """지원 형식 표: 종류 | 형식 | 설명. 종류 사이에만 선."""
+        rows = []
+        for n, (kind, items) in enumerate(FORMATS):
+            for i, (what, how) in enumerate(items):
+                line = "border-top: 1px solid @line; " if n and not i else ""
+                rows.append(f'<tr><td style="{line}padding: 4px 16px 4px 0">{f"<b>{tr(kind)}</b>" if not i else ""}</td>'
+                            f'<td width="30%" style="{line}padding: 4px 8px 4px 0">{tr(what)}</td>'
+                            f'<td style="{line}padding: 4px 0">{tr(how, **names)}</td></tr>')
+        return theme.qss('<table width="100%" cellspacing="0" style="border-collapse: collapse; margin-top: 8px">'
+                         + "".join(rows) + "</table>")
+
     def _pages(self) -> list[tuple[str, str]]:
         """모든 주제의 (제목, HTML)."""
         names = {k: f"<b>{html.escape(tr(v))}</b>" for k, v in NAMES.items()}
@@ -161,13 +193,7 @@ class HelpWindow(QDialog):
         pages[-1] = (pages[-1][0], pages[-1][1] + _p(
             f'<a href="{REPO}/blob/main/{doc}#{install}">{tr("설치와 방화벽 안내 (README)")}</a>',
             f'<a href="{REPO}/issues">{tr("문제 알리기 (GitHub Issues)")}</a>'))
-        text_subs = ", ".join(e.lstrip(".") for e in SUB_EXTS)
-        formats = (_p(f"<b>{tr('영상')}</b>", ", ".join(e.lstrip(".") for e in self._video_exts))
-                   + _p(f"<b>{tr('자막')}</b>", f"{text_subs}, {tr('내장 텍스트 자막')}",
-                        f"sup, idx, PGS, VobSub: {tr('그림 자막은 글자로 바꿔 보냄')}", tr("영상 안의 DVB는 안 됨"))
-                   + _p(f"<b>{tr('음성')}</b>", f"AAC: {tr('대부분 그대로')}",
-                        f"Dolby, DTS, FLAC, Opus, MP3 {tr('등은 스테레오로 바꿈 (그대로 보내는 mp4의 MP3는 제외)')}"))
         keys = "<table cellpadding='2'>" + "".join(
             f"<tr><td><b>{html.escape(k)}</b>&nbsp;&nbsp;&nbsp;</td><td>{html.escape(t)}</td></tr>"
             for k, t in self._shortcuts()) + "</table>"
-        return [*pages, (tr("지원 형식"), formats), (tr("단축키"), keys)]
+        return [*pages, (tr("지원 형식"), self._formats(names)), (tr("단축키"), keys)]

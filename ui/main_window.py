@@ -42,7 +42,7 @@ from ui.tracks import audio_text, subtitle_text
 from ui.widgets import SeekSlider, fmt_time
 
 _LOGGER = logging.getLogger(__name__)
-VIDEO_EXTS = (".mp4", ".mkv", ".avi", ".mov", ".ts", ".m2ts",   # 도움말 창에 이 순서로 (흔한 것 먼저)
+VIDEO_EXTS = (".mp4", ".mkv", ".avi", ".mov", ".ts", ".m2ts",
               ".webm", ".wmv", ".m4v", ".mpg", ".mpeg", ".flv")
 DISCOVERY_WINDOW_MS = 8000      # mDNS는 끝 신호가 없어 이 시간 뒤 찾기 결과를 알림 (D120)
 RESUME_SCAN_MS = 10_000          # 포기 뒤 그 기기가 보일 때까지 다시 찾는 간격 (D139)
@@ -587,7 +587,7 @@ class MainWindow(QMainWindow):
         if QApplication.activeModalWidget() is not None:
             return
         if self._help is None:
-            self._help = HelpWindow(self, VIDEO_EXTS, self._shortcuts)
+            self._help = HelpWindow(self, self._shortcuts)
         self._help.show()
         self._help.raise_()
         self._help.activateWindow()

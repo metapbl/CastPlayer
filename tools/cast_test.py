@@ -2611,7 +2611,7 @@ def _help_cases(check: Callable[[str, bool, str], None]) -> None:
     want = [QKeySequence(k).toString(QKeySequence.SequenceFormat.NativeText) for k in ("Ctrl+O", "F5", "F1", "Ctrl+Q")]
     check("F9-23 지원 형식에 여는 영상 확장자 전부, 안 되는 것은 영상 안 DVB만. 단축키는 이 OS의 표기",
           all(e.lstrip(".") in exts.replace(",", " ").split() for e in mw_mod.VIDEO_EXTS)
-          and all(s in exts for s in ("sup", "idx", "PGS", "VobSub", "영상 안의 DVB는 안 됨"))
+          and all(s in exts for s in ("sup", "idx", "PGS", "VobSub", "영상 안의 DVB"))
           and all(k in keys for k in (*want, "Space", "←", "Shift+클릭")), f"{exts!r}, {keys!r}")
 
     bad = []

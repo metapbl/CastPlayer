@@ -100,9 +100,6 @@ STRINGS: dict[str, str] = {
     "Shift+클릭": "Shift+click",
     "자막 싱크 버튼을 0.1초 단위로": "Subtitle sync buttons in 0.1 s steps",
     "지원 형식": "Supported formats",
-    "내장 텍스트 자막": "Embedded text subtitles",
-    "그림 자막은 글자로 바꿔 보냄": "Picture subtitles are converted to text",
-    "영상 안의 DVB는 안 됨": "DVB inside a video is not supported",
     "송출 방식": "Sending method",
     "도움말": "Help",
     "단축키": "Keyboard shortcuts",
@@ -328,9 +325,33 @@ STRINGS: dict[str, str] = {
     "문제 알리기 (GitHub Issues)":
         "Report a problem (GitHub Issues)",
     "대부분 그대로":
-        "mostly kept as is",
-    "등은 스테레오로 바꿈 (그대로 보내는 mp4의 MP3는 제외)":
-        "etc. are converted to stereo (except MP3 in an mp4 that is sent directly)",
+        "Mostly kept as is",
     "불러오기·음성 변경 취소":
         "Cancel loading or an audio change",
+    "가장 흔한 형식. H.264나 HEVC 영상이면 대부분 {direct}":
+        "The most common format. H.264 or HEVC video: usually {direct}",
+    "영화에 많이 쓰는 형식. H.264나 HEVC 영상이면 {remux}, 화질은 그대로":
+        "Common for movies. H.264 or HEVC video: {remux}, picture quality unchanged",
+    "아이폰이나 카메라로 찍은 영상. mkv와 같음":
+        "Video from an iPhone or a camera. Same as mkv",
+    "방송 녹화나 블루레이 영상. H.264나 HEVC면 mkv와 같고, MPEG-2면 {transcode}":
+        "TV recordings and Blu-ray. H.264 or HEVC: same as mkv. MPEG-2: {transcode}",
+    "웹에서 쓰는 형식. VP9이나 AV1 영상이라 {transcode}":
+        "Used on the web. The video is VP9 or AV1, so: {transcode}",
+    "오래된 형식. 대부분 {transcode}":
+        "Older formats. Usually {transcode}",
+    "TV에 글자로 표시":
+        "Shown on the TV as text",
+    "영상 안의 글자 자막":
+        "Text subtitles inside a video",
+    "그림을 글자로 바꿔 표시":
+        "Pictures are converted to text",
+    "영상 안의 DVB":
+        "DVB inside a video",
+    "mp4를 그대로 보낼 때만 그대로, 나머지는 스테레오로 바꿈":
+        "Kept only when an mp4 is sent directly, otherwise converted to stereo",
+    "Dolby, DTS, FLAC, Opus 등":
+        "Dolby, DTS, FLAC, Opus, etc.",
+    "스테레오로 바꿈":
+        "Converted to stereo",
 }

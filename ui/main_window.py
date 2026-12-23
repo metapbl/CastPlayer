@@ -100,7 +100,7 @@ def _set_glyph(w: QPushButton | QLabel, name: str) -> None:
     elif isinstance(w, QLabel):
         w.setPixmap(macos.pixmap(name, 28, "muted"))
     else:
-        size = FWD_ICON if name in ("fwd", "back") else 16
+        size = FWD_ICON if name in ("fwd", "back", "vol", "mute") else 16
         w.setText("")
         w.setIconSize(QSize(size, size))
         w.setIcon(macos.icon(name, size, w.property("role") == "primary") if sys.platform == "darwin" else _fwd_icon())

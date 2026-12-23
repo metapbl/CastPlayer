@@ -109,6 +109,8 @@
 | T30 | m2ts에서 꺼낸 PGS가 첫 자막 시각만큼 앞으로 당겨짐 (첫 자막이 이른 파일) | ffmpeg는 MPEG-TS 입력에서 고른 트랙만으로 시작 시각을 다시 잡음 → 자막만 고르면 첫 자막이 0초. mkv는 해당 없음 | 영상 트랙을 `-f null -` 출력으로 함께 읽음 (`ocr_track`) | 2026-12-22 스펙 검토, 합성 m2ts 시작 0·100초 |
 | T31 | 자막 묶음을 새로 만든 뒤 다른 자막이 켜지거나 조절됨 | trackId는 송출 가능한 트랙만 1부터 매겨 추출·변환이 끝날 때마다 바뀜. TV는 마지막 LOAD 때의 번호만 앎 | 켜진 자막은 key로 다시 찾고, TV에는 `_cast_ids`(key → LOAD 때 번호)로 보냄 | 2026-12-22 스펙 검토 |
 | T32 | 꺼낸 VobSub 전체가 최대 0.5초 늦음 (첫 자막이 0.5초보다 이른 파일) | ffmpeg vob 출력이 첫 시각을 0.5초로 맞추려고 전체를 뒤로 미룸 (`-muxpreload`·`-muxdelay 0`으로는 안 꺼짐) | `-avoid_negative_ts disabled` (`ocr_track`) | 2026-12-22 스펙 검토, 첫 자막 0초인 합성 mkv |
+| T33 | macOS에서 꺼진 버튼·글자가 회색이 아니라 검게 보임 | macOS 팔레트의 꺼진 글자색은 반투명 검정인데 `QColor.name()`이 투명도를 버림 | `theme.derive`가 색을 창 바탕에 섞음 | 2026-12-23 GitHub macOS 캡처 |
+| T34 | macOS에서 처음 실행하면 기기를 하나도 못 찾음 | 로컬 네트워크 접근 허용 창이 뜨고, 허용하기 전에는 검색이 막힘 | 창에서 허용. 놓쳤으면 시스템 설정 → 개인정보 보호 및 보안 → 로컬 네트워크. README에 안내 | 2026-12-23 GitHub macOS 캡처(허용 창). 막히는 동작은 실기기에서 확인할 것 |
 
 ## R§5 환경·도구
 - 개발 환경: Windows 11, PowerShell 7, Python 3.15.1 `.venv`(설계 기준 3.11+), PyChromecast 14.0.10, zeroconf 0.151.5, protobuf 7.36.2, PySide6 6.12.0, charset-normalizer 3.5.2 (2026-10-23 확인). PyInstaller 미설치

@@ -141,12 +141,14 @@ def derive(palette: QPalette, contrast: bool) -> dict[str, str]:
     """시스템 팔레트에서 색 이름 전부를 만든다. 색 값은 팔레트와 TOKENS(의미 색 기준값)에서만 온다."""
     role = QPalette.ColorRole
 
-    def get(r: QPalette.ColorRole) -> str:
-        return palette.color(r).name()
+    def get(r: QPalette.ColorRole, group: QPalette.ColorGroup = QPalette.ColorGroup.Active) -> str:
+        """macOS는 반투명 색을 준다(꺼진 글자 = 옅은 검정). 투명도를 버리면 검게 나오므로 창 바탕에 섞는다."""
+        c = palette.color(group, r)
+        return _mix(palette.color(role.Window).name(), c.name(), c.alphaF())
 
     surface, base, text, button = get(role.Window), get(role.Base), get(role.WindowText), get(role.Button)
     highlight, on_highlight, link = get(role.Highlight), get(role.HighlightedText), get(role.Link)
-    faint = palette.color(QPalette.ColorGroup.Disabled, role.WindowText).name()
+    faint = get(role.WindowText, QPalette.ColorGroup.Disabled)
     if contrast:
         # 고대비 테마는 색 몇 개뿐이다. 중간 톤과 의미 색을 만들지 않고 글자색·바탕색을 그대로 쓴다 (D060, D061)
         return {

@@ -7,13 +7,15 @@ from PySide6.QtWidgets import QApplication
 
 from ui import theme
 
-# Segoe 아이콘 글꼴이 없으므로 시스템 아이콘을 쓴다. 10초 앞뒤는 시스템 아이콘에 없어 직접 그린다
+# Segoe 아이콘 글꼴이 없으므로 시스템 아이콘을 쓴다. 시스템 아이콘에 없거나 모양이 다른 것(10초 앞뒤, −, +, 놓기)은 직접 그린다
 _THEME = {
     "play": QIcon.ThemeIcon.MediaPlaybackStart, "pause": QIcon.ThemeIcon.MediaPlaybackPause,
     "stop": QIcon.ThemeIcon.MediaPlaybackStop, "vol": QIcon.ThemeIcon.AudioVolumeHigh,
     "mute": QIcon.ThemeIcon.AudioVolumeMuted, "refresh": QIcon.ThemeIcon.ViewRefresh,
-    "minus": QIcon.ThemeIcon.ListRemove, "plus": QIcon.ThemeIcon.ListAdd,
-    "drop": QIcon.ThemeIcon.DocumentOpen,
+}
+_LINES = {   # 24칸 위의 꺾은선들
+    "minus": (((5, 12), (19, 12)),), "plus": (((5, 12), (19, 12)), ((12, 5), (12, 19))),
+    "drop": (((12, 3), (12, 17)), ((6, 11), (12, 17), (18, 11)), ((5, 21), (19, 21))),
 }
 
 
@@ -51,6 +53,10 @@ def pixmap(name: str, size: int, color: str) -> QPixmap:
         QIcon.fromTheme(_THEME[name]).paint(p, 0, 0, size, size)
         p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
         p.fillRect(QRectF(0, 0, size, size), QColor(theme.color(color)))
+    elif name in _LINES:
+        p.setPen(QPen(QColor(theme.color(color)), size / 14))
+        for line in _LINES[name]:
+            p.drawPolyline(QPolygonF([QPointF(x * size / 24, y * size / 24) for x, y in line]))
     else:
         p.setPen(QColor(theme.color(color)))
         _draw_ten(p, size, name == "fwd")

@@ -1,13 +1,13 @@
 # PROGRESS — CastPlayer
 
 ## 상태
-- 단계: 8 구현 · 진행 중 계획 `docs/plans/2026-12-23-help-macos.md` (도움말 주제별 창·macOS 소스 실행, D168~D173) · 자가검사 215/215, 약 24초(기준 25초, D157) · 1.4.0 공개(2026-12-02)
+- 단계: 8 구현 · 진행 중 계획 `docs/plans/2026-12-23-help-macos.md` (도움말 주제별 창·macOS 소스 실행, D168~D175) · 자가검사 Windows 216/216, macOS 26 214/214, macOS 15 Intel 174/174, 약 24초(기준 25초, D157) · 1.4.0 공개(2026-12-02)
 - 갱신: 2026-12-23
 - 히스토리를 새로 시작함(D041). 아래 완료 기록의 옛 커밋 해시는 저장소 밖 로컬 백업 `../CastPlayer-git-backup-2026-10-27`에만 있다
 
 ## 다음 할 일
-1. 계획 `docs/plans/2026-12-23-help-macos.md` 4번: 1~3번 끝. `.github/workflows/macos.yml`과 `--capture` 준비됨 → push(묻기) → 실행기에서 자가검사·캡처 확인
-2. 그 뒤 1.5.0 공개(그림 자막·도움말·macOS): push(묻기), 버전 올림(`ui/dialogs.py`는 아직 1.4.0), 그 커밋으로 다시 빌드(묻기), pip-audit 다시 검사(D167), GitHub Releases
+1. 계획 `docs/plans/2026-12-23-help-macos.md` 6번: 1~5번 끝. 버전 올림(`ui/dialogs.py`는 아직 1.4.0), pip-audit 다시 검사(D167), 빌드(묻기), zip
+2. 그 뒤 7번: 스펙 리뷰, 실기기 시험(Windows exe, Intel Mac), GitHub Releases 공개(묻기)
 3. 화면 멈춤 감시(D077): 다시 멈추면 강제 종료 뒤 다시 켜기 전에 `logs/castplayer.log`의 `Timeout` 아래 스택으로 원인 판단
 4. 보류 질문: O106(쓰기 오류 원인만 남음, 다시 끊기면 `-v` 로그 보존)
 

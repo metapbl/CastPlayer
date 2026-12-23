@@ -29,15 +29,17 @@ Test seam: 화면 없는 Qt로 띄운 `MainWindow`(가짜 TV)의 메뉴·F1과 �
   - 아이콘: Windows는 지금 글꼴 그대로. macOS는 Qt의 시스템 아이콘(`QIcon.fromTheme`)을 쓰고, 없는 것(10초 앞뒤)은 직접 그림
   - requirements: rapidocr·onnxruntime에 조건 `sys_platform != "darwin" or (platform_machine == "arm64" and platform_release >= "24")` (macOS 15 = Darwin 24). Windows에서 설치되는 목록은 그대로인지 확인
   - Check: `--selftest` 통과, 조건식을 Windows·Intel Mac·Apple Silicon 14·15 값으로 계산해 기대와 같음 — 2026-12-23 조건식 6가지(26 포함) 맞음. 아이콘은 Windows에서 플랫폼만 바꿔 그림으로 확인, 실제 macOS 모양은 4번에서
-- [ ] 4. GitHub macOS 실행기에서 자가검사와 캡처 — `.github/workflows/macos.yml`, `tools/cast_test.py > 플랫폼별 부분` (D171) (after: 2, 3)
+- [x] 4. GitHub macOS 실행기에서 자가검사와 캡처 — `.github/workflows/macos.yml`, `tools/cast_test.py > 플랫폼별 부분` (D171) (after: 2, 3)
   - 자가검사의 Windows 전용 부분을 고침: 시험용 한글 글꼴 경로, 창 폭 측정(D141), `.exe` 이름. 건너뛴 항목은 이유와 함께 표시. 시간 제한 시험은 개발 PC에서만 판정
   - 실행기: Apple Silicon, Python 3.13, `brew install ffmpeg`, README의 설치 명령 그대로, 자가검사, 실제 화면(cocoa)으로 본 창·도움말 창을 6개 언어·라이트·다크로 캡처, 도움말 메뉴 등록 결과 확인
   - push가 필요하므로 실행 전에 묻는다. 실행기에서 나온 실패를 고칠 때마다 다시 push하는 것도 그때 함께 묻는다
   - Check: 실행기에서 자가검사 전부 통과(F11-1, 그림 자막 변환 포함), 캡처를 보고 아이콘·글자 깨짐 없음(F11-2). Windows `--selftest` 통과
-- [ ] 5. README 6개 언어와 그림 — `README*.md`, `docs/images/`, `tools/cast_test.py > 그림 만들기` (after: 2, 4)
+  - 결과(커밋 57b6b7d): macOS 26 Apple Silicon 214/214(실행 51330983820), macOS 15 Intel 174/174(실행 51330917570, 그림 자막 시험은 건너뜀), Windows 216/216. 캡처에서 찾은 검은 꺼진 버튼·아이콘 모양을 고침(T33). pychromecast 고정(D174), Intel용 ffmpeg는 evermeet.cx(D175)
+- [x] 5. README 6개 언어와 그림 — `README*.md`, `docs/images/`, `tools/cast_test.py > 그림 만들기` (after: 2, 4)
   - 요구 사항에 macOS 14 이상(소스 실행만, 그림 자막은 15 이상 + Apple Silicon), macOS 설치 순서, F1 설명, Mac 단축키(⌘). `AGENTS.md`의 첫 줄·구조도 맞춤
   - 다크 GIF는 한국어 화면이라 메뉴 이름이 바뀜 → 다시 만들고 파일 이름의 버전을 올림
   - Check: readme.md §6 점검(절 구성·링크·그림), 6개 README의 설치 명령이 같음, 자가검사의 도움말 링크 시험 통과
+  - 결과: 절 수·설치 명령이 6개에서 같음, GIF v4 두 개 각 0.7MB 이하, 도움말 링크 시험 통과
 - [ ] 6. 1.5.0 준비 — `ui/dialogs.py > APP_VERSION`, `THIRD_PARTY_NOTICES.md` (after: 5)
   - 버전 1.5.0, pip-audit(D167의 1건 말고 0건, Pillow의 고친 버전이 있으면 올릴지 물음), 빌드(실행 전 확인), zip
   - Check: 빌드 오류 없음, 모델 3개, 시험 흔적 없음, 시험 exe가 PGS·VobSub를 읽음, 저장소와 exe의 개인 정보 점검(D054) 0건, zip 크기 기록

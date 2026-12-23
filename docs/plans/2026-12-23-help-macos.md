@@ -24,11 +24,11 @@ Test seam: 화면 없는 Qt로 띄운 `MainWindow`(가짜 TV)의 메뉴·F1과 �
   - 화면 이름은 글에 직접 쓰지 않고 그 화면의 번역 키를 끼워 넣음
   - 먼저 실패하는 시험 F9-23: 6개 언어에서 모든 주제가 열림, 한글이 남지 않음, 글 속 이름이 실제 창·메뉴에서 읽은 글자와 같음, 링크의 절이 그 언어 README에 있음. 창 높이가 화면 안(F9-25의 자동으로 볼 수 있는 부분)
   - Check: `--selftest` 통과 | 사용자: 실제 창 그림의 한국어 글 승인
-- [ ] 3. macOS에서 실행되게 고침 — `ui/macos.py`, `ui/main_window.py > _open_logs, 아이콘`, `ui/menus.py > 역할`, `core/paths.py > _find_tool`, `main.py > ffmpeg 안내`, `requirements.txt` (after: 1)
+- [x] 3. macOS에서 실행되게 고침 — `ui/macos.py`, `ui/main_window.py > _open_logs, 아이콘`, `ui/menus.py > 역할`, `core/paths.py > _find_tool`, `main.py > ffmpeg 안내`, `requirements.txt` (after: 1)
   - 먼저 실패하는 시험(플랫폼을 가로챔): F11-3 로그 폴더는 `open`으로 엶, F11-4 그림 자막 패키지가 없으면 그 트랙만 "지원 안 함", `bin/ffmpeg`(확장자 없음)를 찾음, Segoe 글꼴이 없으면 아이콘이 글꼴 글자가 아니라 그림으로 나옴
   - 아이콘: Windows는 지금 글꼴 그대로. macOS는 Qt의 시스템 아이콘(`QIcon.fromTheme`)을 쓰고, 없는 것(10초 앞뒤)은 직접 그림
   - requirements: rapidocr·onnxruntime에 조건 `sys_platform != "darwin" or (platform_machine == "arm64" and platform_release >= "24")` (macOS 15 = Darwin 24). Windows에서 설치되는 목록은 그대로인지 확인
-  - Check: `--selftest` 통과, 조건식을 Windows·Intel Mac·Apple Silicon 14·15 값으로 계산해 기대와 같음
+  - Check: `--selftest` 통과, 조건식을 Windows·Intel Mac·Apple Silicon 14·15 값으로 계산해 기대와 같음 — 2026-12-23 조건식 6가지(26 포함) 맞음. 아이콘은 Windows에서 플랫폼만 바꿔 그림으로 확인, 실제 macOS 모양은 4번에서
 - [ ] 4. GitHub macOS 실행기에서 자가검사와 캡처 — `.github/workflows/macos.yml`, `tools/cast_test.py > 플랫폼별 부분` (D171) (after: 2, 3)
   - 자가검사의 Windows 전용 부분을 고침: 시험용 한글 글꼴 경로, 창 폭 측정(D141), `.exe` 이름. 건너뛴 항목은 이유와 함께 표시. 시간 제한 시험은 개발 PC에서만 판정
   - 실행기: Apple Silicon, Python 3.13, `brew install ffmpeg`, README의 설치 명령 그대로, 자가검사, 실제 화면(cocoa)으로 본 창·도움말 창을 6개 언어·라이트·다크로 캡처, 도움말 메뉴 등록 결과 확인

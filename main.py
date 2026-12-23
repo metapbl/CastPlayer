@@ -128,13 +128,18 @@ def main() -> int:
 
     missing = [p.name for p in (ffmpeg_path(), ffprobe_path()) if not p.is_file()]
     if missing:
-        box = QMessageBox(QMessageBox.Icon.Critical, APP_NAME,
-                          tr("{names}을(를) 찾지 못했습니다.\n\n"
-                             "찾아본 곳:\n- {folder}\n- PATH 환경 변수\n\n"
-                             "PowerShell이나 명령 프롬프트에서 설치할 수 있습니다:\n"
-                             "winget install Gyan.FFmpeg\n\n"
-                             "설치한 뒤 CastPlayer를 다시 실행해 주세요.",
-                             names=", ".join(missing), folder=bin_dir()))
+        where = {"names": ", ".join(missing), "folder": bin_dir()}
+        text = (tr("{names}을(를) 찾지 못했습니다.\n\n"
+                   "찾아본 곳:\n- {folder}\n- PATH 환경 변수\n\n"
+                   "터미널에서 설치할 수 있습니다:\n"
+                   "brew install ffmpeg\n\n"
+                   "설치한 뒤 CastPlayer를 다시 실행해 주세요.", **where) if sys.platform == "darwin" else
+                tr("{names}을(를) 찾지 못했습니다.\n\n"
+                   "찾아본 곳:\n- {folder}\n- PATH 환경 변수\n\n"
+                   "PowerShell이나 명령 프롬프트에서 설치할 수 있습니다:\n"
+                   "winget install Gyan.FFmpeg\n\n"
+                   "설치한 뒤 CastPlayer를 다시 실행해 주세요.", **where))
+        box = QMessageBox(QMessageBox.Icon.Critical, APP_NAME, text)
         box.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)  # 명령 복사용
         box.exec()
         return 2

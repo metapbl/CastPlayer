@@ -16,7 +16,7 @@ def bin_dir() -> Path:
 
 def _find_tool(name: str) -> Path:
     """프로그램 옆 bin/ → PATH 순서 (D042). 못 찾으면 bin/ 경로를 돌려주고 호출 쪽이 is_file()로 판정."""
-    local = bin_dir() / f"{name}.exe"
+    local = bin_dir() / (name if sys.platform == "darwin" else f"{name}.exe")
     if local.is_file():
         return local
     found = shutil.which(name)

@@ -36,6 +36,7 @@ _TEXTS: list[tuple[QAction, str]] = []   # build_menus 한 번 동안 모음
 def _add(win: QMainWindow, menu: QMenu, text: str, shortcut: str | None = None,
          checked: bool | None = None) -> QAction:
     act = QAction(win)
+    act.setMenuRole(QAction.MenuRole.NoRole)   # macOS가 글자를 보고 항목을 옮기지 않게
     _TEXTS.append((act, text))
     if shortcut:
         act.setShortcut(QKeySequence(shortcut))
@@ -65,6 +66,7 @@ def build_menus(win: QMainWindow, auto_connect: bool, log_file: bool,
     disconnect = _add(win, m, N_("기기 연결 해제"))
     m.addSeparator()
     quit_ = _add(win, m, N_("프로그램 종료"), "Ctrl+Q")
+    quit_.setMenuRole(QAction.MenuRole.QuitRole)
 
     o = _menu(bar, N_("옵션"))
     auto = _add(win, o, N_("시작 시 마지막 기기 자동 연결"), checked=auto_connect)
@@ -98,6 +100,7 @@ def build_menus(win: QMainWindow, auto_connect: bool, log_file: bool,
     help_ = _add(win, i, N_("도움말"), "F1")   # 주제별 창 (D168)
     i.addSeparator()
     about = _add(win, i, N_("CastPlayer 정보"))
+    about.setMenuRole(QAction.MenuRole.AboutRole)
 
     acts = MenuActions(open_file, rescan, add_ip, disconnect, quit_, auto, themes, theme_group, note,
                        note_sep, languages, log, logs, cache, help_, about, list(_TEXTS))

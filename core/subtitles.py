@@ -382,9 +382,9 @@ def _external_tracks(video: Path) -> list[SubtitleTrack]:
 
 def _external_images(path: Path, flang: str) -> list[SubtitleTrack]:
     """.sup은 트랙 하나, .idx는 든 언어마다 하나 (D162). 언어는 .idx 안의 정보 → 없으면 파일 이름."""
-    from .ocr import idx_languages, is_language   # 순환 import: ocr이 이 모듈의 Cue를 씀
+    from .ocr import available, idx_languages, is_language   # 순환 import: ocr이 이 모듈의 Cue를 씀
     key = f"ext:{path.name}"
-    if path.suffix.lower() != ".idx":
+    if path.suffix.lower() != ".idx" or not available():
         return [SubtitleTrack(key, path.name, flang, False, external=True, note=_ocr_note(flang), image=True)]
     try:
         langs = idx_languages(path) if path.with_suffix(".sub").is_file() else {}
@@ -532,7 +532,9 @@ def _ocr_lang(lang: str) -> str:
 
 
 def _ocr_note(lang: str) -> str:
-    from .ocr import can_read   # 순환 import: ocr이 이 모듈의 Cue를 씀
+    from .ocr import available, can_read   # 순환 import: ocr이 이 모듈의 Cue를 씀
+    if not available():
+        return N_("지원 안 함")
     return OCR_TODO if can_read(_ocr_lang(lang)) else OCR_NOLANG
 
 

@@ -125,6 +125,8 @@ STRINGS: dict[str, str] = {
         'vacío',
     '{names}을(를) 찾지 못했습니다.\n\n찾아본 곳:\n- {folder}\n- PATH 환경 변수\n\nPowerShell이나 명령 프롬프트에서 설치할 수 있습니다:\nwinget install Gyan.FFmpeg\n\n설치한 뒤 CastPlayer를 다시 실행해 주세요.':
         'No se encontró {names}.\n\nSe buscó en:\n- {folder}\n- la variable de entorno PATH\n\nPuede instalarlo desde PowerShell o el símbolo del sistema:\nwinget install Gyan.FFmpeg\n\nDespués de instalarlo, vuelva a ejecutar CastPlayer.',
+    '{names}을(를) 찾지 못했습니다.\n\n찾아본 곳:\n- {folder}\n- PATH 환경 변수\n\n터미널에서 설치할 수 있습니다:\nbrew install ffmpeg\n\n설치한 뒤 CastPlayer를 다시 실행해 주세요.':
+        'No se encontró {names}.\n\nSe buscó en:\n- {folder}\n- la variable de entorno PATH\n\nPuede instalarlo desde Terminal:\nbrew install ffmpeg\n\nDespués de instalarlo, vuelva a ejecutar CastPlayer.',
     '로그 파일을 만들 수 없습니다: {path} ({err})':
         'No se pudo crear el archivo de registro: {path} ({err})',
     '{err}\n\nCastPlayer가 이미 실행 중이거나 다른 프로그램이 포트 {port}를 쓰고 있습니다.\nconfig.json의 server_port로 포트를 바꿀 수 있습니다.':

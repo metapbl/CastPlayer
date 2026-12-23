@@ -8,12 +8,14 @@ from __future__ import annotations
 import logging
 import os
 import shutil
+import subprocess
+import sys
 import threading
 from pathlib import Path
 from typing import Callable
 from uuid import UUID
 
-from PySide6.QtCore import QByteArray, QLocale, QRect, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QByteArray, QEvent, QLocale, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QFontMetrics, QIcon, QKeySequence, QPainter, QPixmap, QShortcut
 from PySide6.QtWidgets import (QApplication, QBoxLayout, QComboBox, QFileDialog, QFrame, QGridLayout,
                                QHBoxLayout, QLabel, QMainWindow, QMessageBox, QProgressBar,
@@ -30,7 +32,7 @@ from core.playlist import Playlist, PlaylistItem
 from core.probe import MediaInfo
 from core.subtitles import OCR_RUNNING, PENDING
 from core.thumbs import thumbnail
-from ui import theme
+from ui import macos, theme
 from ui.bridge import CastBridge
 from ui.dialogs import APP_NAME, ask_ip, confirm, show_about
 from ui.help import HelpWindow
@@ -88,6 +90,22 @@ def _fwd_icon() -> QIcon:
         p.end()
         icon.addPixmap(pm, mode)
     return icon
+
+
+def _set_glyph(w: QPushButton | QLabel, name: str) -> None:
+    """아이콘을 넣는다. Windows는 Segoe 글꼴 글자, macOS는 그림 (F11). "fwd"만 둘 다 그림."""
+    w.setProperty("glyph", name)                           # _restyle이 새 테마 색으로 다시 넣음
+    if sys.platform != "darwin" and name != "fwd":
+        w.setText(GLYPH[name])
+    elif isinstance(w, QLabel):
+        w.setPixmap(macos.pixmap(name, 28, "muted"))
+    else:
+        size = FWD_ICON if name in ("fwd", "back") else 16
+        w.setText("")
+        w.setIconSize(QSize(size, size))
+        w.setIcon(macos.icon(name, size, w.property("role") == "primary") if sys.platform == "darwin" else _fwd_icon())
+
+
 QSS = """
 QWidget#root { background: @base; }
 QFrame#card { background: @surface; border: 1px solid @line2; border-radius: 10px; }
@@ -289,7 +307,8 @@ class MainWindow(QMainWindow):
             return b
 
         def icon(glyph: str, tip: str, size: int = H, role: str = "") -> QPushButton:
-            b = btn(GLYPH[glyph], tip, size, role)
+            b = btn("", tip, size, role)
+            _set_glyph(b, glyph)
             b.setFixedSize(size, size)
             b.setProperty("icon_btn", True)
             f = QFont()
@@ -364,13 +383,14 @@ class MainWindow(QMainWindow):
         dv = QVBoxLayout(self.drop)
         dv.setContentsMargins(16, 8, 16, 8)
         dv.setSpacing(8)
-        drop_icon = label(GLYPH["drop"], "drop_icon", align=center)
+        drop_icon = label("", "drop_icon", align=center)
+        _set_glyph(drop_icon, "drop")
         f = QFont()
         f.setFamilies(ICON_FONTS)
         f.setPixelSize(28)
         drop_icon.setFont(f)
         self.drop_hint = label("", "sub", align=center)
-        self.btn_open_big = btn("", "Ctrl+O", 112, "primary")
+        self.btn_open_big = btn("", QKeySequence("Ctrl+O").toString(QKeySequence.SequenceFormat.NativeText), 112, "primary")
         dv.addStretch(1)                    # 한 줄로 가운데에 모임 (최소 높이를 낮게, D118)
         dv.addLayout(hbox(None, drop_icon, self.drop_hint, self.btn_open_big, None))
         dv.addStretch(1)
@@ -421,10 +441,7 @@ class MainWindow(QMainWindow):
         self.btn_back = icon("back", "")
         self.btn_play = icon("play", "", 40, "primary")
         self.btn_play.setObjectName("big")
-        self.btn_fwd = icon("back", "")
-        self.btn_fwd.setText("")                # 그림은 _fwd_icon (테마가 바뀌면 _restyle이 다시)
-        self.btn_fwd.setIconSize(QSize(FWD_ICON, FWD_ICON))
-        self.btn_fwd.setIcon(_fwd_icon())
+        self.btn_fwd = icon("fwd", "")
         self.btn_stop = icon("stop", "")
         self.btn_mute = icon("vol", "")
         self.btn_mute.setCheckable(True)
@@ -613,7 +630,9 @@ class MainWindow(QMainWindow):
     def _restyle(self) -> None:
         """테마가 바뀌면 이 창이 직접 넣은 색을 다시 칠한다."""
         self.setStyleSheet(theme.qss(QSS))
-        self.btn_fwd.setIcon(_fwd_icon())
+        for w in (*self.findChildren(QPushButton), *self.findChildren(QLabel)):
+            if w.property("glyph"):
+                _set_glyph(w, w.property("glyph"))
         self._paint_status()
         self._set_conn(self._conn, self._conn_extra[0], **self._conn_extra[1])
         self._sync_theme_menu()
@@ -687,7 +706,7 @@ class MainWindow(QMainWindow):
         for w in (self.vol, self.btn_mute):
             w.setEnabled(ok)
         playing = self.ctrl.active and self._state in ("PLAYING", "BUFFERING")
-        self.btn_play.setText(GLYPH["pause" if playing else "play"])
+        _set_glyph(self.btn_play, "pause" if playing else "play")
         self.setAcceptDrops(ok and not busy)
         self._show_state()
 
@@ -1137,7 +1156,7 @@ class MainWindow(QMainWindow):
         self.cm.set_muted(muted)
 
     def _show_mute(self) -> None:
-        self.btn_mute.setText(GLYPH["mute" if self.btn_mute.isChecked() else "vol"])
+        _set_glyph(self.btn_mute, "mute" if self.btn_mute.isChecked() else "vol")
 
     def _on_volume(self, level, muted) -> None:
         if level is None or self.vol.isSliderDown():
@@ -1214,6 +1233,17 @@ class MainWindow(QMainWindow):
         self._show_log(self._log_on)
         if self._help is not None:
             self._help.retranslate()
+        self._register_help_menu()
+
+    def changeEvent(self, e) -> None:
+        super().changeEvent(e)
+        if e.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
+            self._register_help_menu()
+
+    def _register_help_menu(self) -> None:
+        """macOS의 Shift+Cmd+/가 도움말 메뉴를 펼치게 (D172). Qt가 메뉴 막대를 만들거나 이름을 바꾼 뒤에."""
+        if sys.platform == "darwin":
+            QTimer.singleShot(0, self, lambda: macos.register_help_menu(tr("도움말")))
 
     def _toggle_log(self, on: bool) -> None:
         err = self._set_log(on)
@@ -1228,7 +1258,10 @@ class MainWindow(QMainWindow):
     def _open_logs(self) -> None:
         d = app_dir() / "logs"
         d.mkdir(exist_ok=True)
-        os.startfile(d)   # noqa: S606 (Windows 전용)
+        if sys.platform == "darwin":
+            subprocess.run(["open", str(d)], check=False)
+        else:
+            os.startfile(d)   # noqa: S606 (Windows 전용)
 
     def _clear_cache(self) -> None:
         if self.ctrl.active or not confirm(

@@ -10,6 +10,7 @@ import logging
 import os
 import sys
 import threading
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Any, Callable
 
@@ -69,6 +70,11 @@ def is_language(code: str) -> bool:
         return code != "und" and _parse(code.lower()) is not None
     except ImportError:
         return False
+
+
+def available() -> bool:
+    """그림 자막 패키지가 설치돼 있는지. macOS 14·Intel Mac에는 설치 파일이 없음 (D170, D173)."""
+    return all(find_spec(m) for m in ("pgsrip", "rapidocr", "onnxruntime"))
 
 
 def can_read(lang: str) -> bool:

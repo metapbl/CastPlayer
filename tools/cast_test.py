@@ -1459,8 +1459,13 @@ def _paths_cases(check: Callable[[str, bool, str], None]) -> None:
             os.environ["PATH"] = ""
             p = paths_mod.ffprobe_path()
             check("ffmpeg 찾기: 둘 다 없음 → 없는 경로", not p.is_file(), f"{p}")
+            (bin_ / "ffmpeg").write_bytes(b"")
+            paths_mod.sys = SimpleNamespace(platform="darwin")  # pyright: ignore[reportAttributeAccessIssue]
+            p = paths_mod.ffmpeg_path()
+            check("F11 macOS는 bin/ffmpeg (확장자 없음)", p == bin_ / "ffmpeg", f"{p}")
         finally:
             paths_mod.bin_dir, os.environ["PATH"] = saved
+            paths_mod.sys = sys
     icon = paths_mod.asset_path("cast.ico")
     check("배포 파일: 아이콘 경로 (소스 실행)", icon.is_file(), f"{icon.relative_to(app_dir())}")
 
@@ -2525,6 +2530,7 @@ def _thumb_cases(check: Callable[[str, bool, str], None]) -> None:
               f"윗칸 최소 {slot_min}px, 위아래 {big}, 썸네일 {tw}×{th}, 파일 이름 너비 {fw}, 그림 없음 {none_full}")
 
     _help_cases(check)
+    _macos_cases(check)
 
     # D128: 화면 없는 Qt에는 Windows 글꼴이 없어 실제 글리프는 못 봄 → 글꼴 목록 순서만 확인
     app = QApplication.instance()
@@ -2605,6 +2611,40 @@ def _help_cases(check: Callable[[str, bool, str], None]) -> None:
     w.close()
     check("F9-20 본 창을 닫으면 도움말 창도 닫힘", not d.isVisible(), "")
     _close(w)
+
+
+def _macos_cases(check: Callable[[str, bool, str], None]) -> None:
+    """F11 (D169, D172): 플랫폼 이름만 macOS로 바꿔 본다. 실제 동작은 GitHub 실행기와 실기기에서."""
+    from PySide6.QtWidgets import QPushButton
+    from ui import macos as mac_mod
+    runs, titles = [], []
+    saved = (mw_mod.sys, mw_mod.subprocess, mac_mod.register_help_menu)
+    mw_mod.sys = SimpleNamespace(platform="darwin")     # pyright: ignore[reportAttributeAccessIssue]
+    mw_mod.subprocess = SimpleNamespace(run=lambda a, **_k: runs.append(a))  # pyright: ignore[reportAttributeAccessIssue]
+    mac_mod.register_help_menu = lambda title: bool(titles.append(title)) or True
+    try:
+        w, *_ = _gui()
+        w._open_logs()                                  # pylint: disable=protected-access
+        check("F11-3 macOS에서 로그 폴더는 open 명령으로 엶", runs == [["open", str(app_dir() / "logs")]], f"{len(runs)}회")
+        icons = [b for b in w.findChildren(QPushButton) if b.property("icon_btn")]
+        bad = [b.toolTip() for b in icons if b.text() or b.icon().isNull()]
+        ten = [_painted(b) for b in (w.btn_back, w.btn_fwd)]   # 시스템 아이콘은 화면 없는 Qt에 없어 캡처로 봄 (F11-2)
+        check("F11 macOS의 아이콘 버튼은 글꼴 글자가 아니라 그림", len(icons) == 10 and not bad and all(ten),
+              f"{len(icons)}개, 빈 것 {bad}, 10초 {ten}")
+        _wait_for(lambda: bool(titles), 1.0)
+        w._set_language("en")                           # pylint: disable=protected-access
+        _wait_for(lambda: "Help" in titles, 1.0)
+        w._set_language("ko")                           # pylint: disable=protected-access
+        check("F11 macOS 도움말 메뉴 등록: 창이 활성일 때와 언어를 바꾼 뒤 지금 이름으로", titles[:1] == ["도움말"] and "Help" in titles,
+              f"{titles}")
+        _close(w)
+    finally:
+        mw_mod.sys, mw_mod.subprocess, mac_mod.register_help_menu = saved
+
+
+def _painted(b: Any) -> bool:
+    img = b.icon().pixmap(b.iconSize()).toImage()
+    return any(img.pixelColor(x, y).alpha() for x in range(img.width()) for y in range(img.height()))
 
 
 def _cancel_cases(check: Callable[[str, bool, str], None]) -> None:
@@ -3417,6 +3457,26 @@ def _ocr_list_cases(check: Callable[[str, bool, str], None]) -> None:
     import core.subtitles as subs_mod
     from core.probe import SubtitleStream
     v = VideoStream(0, "h264", "High", 41, 1920, 1080, "yuv420p", Fraction(24), "avc1")
+    with tempfile.TemporaryDirectory() as tmp:
+        video = Path(tmp) / "movie.mkv"
+        video.write_bytes(b"x")
+        Path(tmp, "movie.srt").write_text("1\n00:00:01,000 --> 00:00:02,000\nx\n", encoding="utf-8")
+        for ext in ("sup", "idx", "sub"):
+            Path(tmp, f"movie.{ext}").write_bytes(b"PG")
+        info = MediaInfo(video, "matroska,webm", 600.0, v, (), (
+            SubtitleStream(2, 0, "hdmv_pgs_subtitle", "kor", "", False, False),))
+        had = {m: sys.modules.get(m) for m in ("rapidocr", "onnxruntime")}
+        sys.modules.update(dict.fromkeys(had))          # type: ignore[arg-type]  # None = 설치 안 됨
+        try:
+            got = {t.key: t.note for t in subs_mod.load_subtitles(info).tracks}
+        finally:
+            for m, old in had.items():
+                sys.modules.pop(m)
+                if old:
+                    sys.modules[m] = old
+        check("F11-4 그림 자막 패키지가 없으면 그림 자막만 \"지원 안 함\", 글자 자막은 그대로 (D170)",
+              got == {"emb:2": "지원 안 함", "ext:movie.sup": "지원 안 함", "ext:movie.idx": "지원 안 함", "ext:movie.srt": ""},
+              f"{got}")
     with tempfile.TemporaryDirectory() as tmp:
         video = Path(tmp) / "movie.mkv"
         video.write_bytes(b"x")

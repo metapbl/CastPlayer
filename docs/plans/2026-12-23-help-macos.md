@@ -1,5 +1,5 @@
 # 주제별 도움말과 macOS 소스 실행 (D168~D173)
-Status: active | Started: 2026-12-23 | Source: PRD F9(F9-20·23~25), F11, §2.1·§2.3·§2.6·§5·§6 (D168~D173)
+Status: done | Started: 2026-12-23 | Source: PRD F9(F9-20·23~25), F11, §2.1·§2.3·§2.6·§5·§6 (D168~D173)
 
 Goal: F1을 누르면 주제 8개짜리 도움말 창이 뜨고, 열어 둔 채 본 창을 쓸 수 있다. macOS 14 이상에서 README 순서대로 설치해 `python main.py`로 실행하면 Windows처럼 TV로 송출된다(그림 자막은 macOS 15 이상 + Apple Silicon에서만). 끝나면 1.5.0 배포물이 준비된다.
 Structure:
@@ -44,16 +44,17 @@ Test seam: 화면 없는 Qt로 띄운 `MainWindow`(가짜 TV)의 메뉴·F1과 �
   - 버전 1.5.0, pip-audit(D167의 1건 말고 0건, Pillow의 고친 버전이 있으면 올릴지 물음), 빌드(실행 전 확인), zip
   - Check: 빌드 오류 없음, 모델 3개, 시험 흔적 없음, 시험 exe가 PGS·VobSub를 읽음, 저장소와 exe의 개인 정보 점검(D054) 0건, zip 크기 기록
   - 결과: 빌드 오류 없음, 모델 3개, 시험 흔적 없음, 같은 spec의 시험 exe가 PGS·VobSub 글자를 읽음, 개인 정보 0건, 폴더 353MB·zip 160.4MB. 실기기 시험 중 사용자 의견으로 지원 형식 표·용어 통일(D176) 뒤 다시 빌드함. pip-audit는 D167의 1건뿐(고친 버전 없음). MP3 음성을 HLS로 보낼 때의 표시를 "AAC 2ch로 변환"으로 고침
-- [ ] 6b. macOS 앱을 한 줄로 빌드 — `tools/build_macos.sh`, `CastPlayer.spec`, `core/paths.py`, README 6개 (D177) (after: 6)
+- [x] 6b. macOS 앱을 한 줄로 빌드 — `tools/build_macos.sh`, `CastPlayer.spec`, `core/paths.py`, README 6개 (D177) (after: 6)
   - Check: `--selftest` 통과(F11-6 저장 위치) | 두 macOS 실행기에서 빌드·실행·종료(F11-6) | Windows 1.5.0 다시 빌드
   - 결과: Intel macOS 15 통과(실행 51364804413, 자가검사 178/178, 빌드·실행·종료·설정 유지). 창이 70초 늦게 뜨던 것을 고침(T35). Windows 다시 빌드 끝(자가검사 220/220). Apple Silicon macOS 15 통과(실행 51376134772: 빌드·실행·종료, 빌드한 앱이 그림 자막을 읽음). 자가검사는 218개 중 1개가 시험 쪽 문제(실제 Homebrew의 ffmpeg를 찾음)라 고침, Mac에서 다시 확인할 것. ffmpeg·Homebrew는 실행기에 이미 있었음. Intel용 ffmpeg는 SHA-256 대조를 넣음(실행기 확인 전)
-- [ ] 7. Acceptance — PRD F9-20·23·24·25, F11-1~5 (after: 6)
+- [x] 7. Acceptance — PRD F9-20·23·24·25, F11-1~5 (after: 6)
   - Check: 전체 시험 `.venv\Scripts\python -m tools.cast_test --selftest --log` 통과·25초 이내
   - Spec review: 문맥 없는 subagent에게 이 계획 파일, PRD F9·F11 절, `git diff {계획 시작 커밋}..`을 주고 빠진 것·요청 없이 더한 것·잘못 구현한 것을 받음. 실기기 시험 전에 함. 고친 것이 있으면 6번의 빌드를 다시 함
   - Spec review 결과(빌드 전에 함): 코드 버그 0건. README의 Python 3.13 설치 누락(Apple Silicon·Intel), OCR 시간, fn 키, CPU 재인코딩, AI 번역 안내를 고침. 남긴 것: 도움말 글에 macOS 로컬 네트워크 권한 없음(README에는 있음), 방화벽 문장이 Windows 기준
   - Device (Windows, 빌드한 exe): ① F1로 도움말이 뜨고 본 창을 계속 쓸 수 있음 ② 주제 8개가 읽히고 다크·라이트가 자연스러움 ③ 썸네일이 뜬 뒤에도 긴 파일 이름 끝이 보임 — 2026-12-24 다시 빌드한 1.5.0에서 3개 모두 예
   - Device (macOS 26, Intel, VMware 가상 머신에 새로 설치, 빌드한 앱, 로그 기록 켬): ① README의 한 줄로 앱이 빌드되고 켜짐 ② 기기가 검색되고 연결됨 ③ 재생·탐색·텍스트 자막·정지가 Windows와 같음 ④ 그림 자막은 회색 "지원 안 함" ⑤ F1로 도움말, ⇧⌘/로 도움말 메뉴가 펼쳐짐(언어를 바꾼 뒤에도) ⑥ 아이콘·한글이 깨지지 않음 ⑦ 로그 폴더 열기가 Finder로 열림 ⑧ 종료 뒤 `pgrep ffmpeg`에 아무것도 없음 — 2026-12-24 macOS 26(Intel, VMware, 새 설치)에서 8개 모두 예. 텍스트·그림 자막을 넣은 mkv로 확인. fn+F1은 PC 키보드라 반응 없음(F1은 됨). 의견: 꺼진 "로그 기록"이 켜고 끄는 메뉴인지 알아보기 어려움
   - 통과하면 GitHub Releases 공개 글을 보여 주고 공개 여부를 묻는다
+  - 결과: 최신 소스(39bd3c6)로 Intel macOS 15 179/179(실행 51384685498), Apple Silicon macOS 26 219/219(실행 51390383632), 두 곳 모두 앱 빌드·실행·종료 통과. 2026-12-24 1.5.0 공개. 미확인: Apple Silicon의 TV 재생, ffmpeg가 없는 Apple Silicon에서의 설치
 
 ## Self-review
 - PRD features missing: none (F9 도움말, F11, §2.3 `.app` 안 함, §5·§6 macOS)

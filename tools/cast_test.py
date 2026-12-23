@@ -1443,17 +1443,19 @@ def _buffering_cases(check: Callable[[str, bool, str], None]) -> None:
 
 def _paths_cases(check: Callable[[str, bool, str], None]) -> None:
     saved = (paths_mod.bin_dir, os.environ.get("PATH", ""))
+    exe = "ffmpeg.exe" if sys.platform == "win32" else "ffmpeg"
     with tempfile.TemporaryDirectory() as tmp:
         bin_, other = Path(tmp, "bin"), Path(tmp, "other")
         bin_.mkdir()
         other.mkdir()
         paths_mod.bin_dir = lambda: bin_
         try:
-            (other / "ffmpeg.exe").write_bytes(b"")
+            (other / exe).write_bytes(b"")
+            (other / exe).chmod(0o755)                      # macOS는 실행 권한이 있어야 PATH에서 찾음
             os.environ["PATH"] = str(other)
             p = paths_mod.ffmpeg_path()
             check("ffmpeg 찾기: bin에 없으면 PATH", p.parent == other and p.is_file(), f"{p}")
-            (bin_ / "ffmpeg.exe").write_bytes(b"")
+            (bin_ / exe).write_bytes(b"")
             p = paths_mod.ffmpeg_path()
             check("ffmpeg 찾기: bin이 PATH보다 먼저", p.parent == bin_, f"{p}")
             os.environ["PATH"] = ""
@@ -2114,6 +2116,8 @@ def _lost_cases(check: Callable[[str, bool, str], None]) -> None:
         bad = [r for r in rows if int(r[3]) > int(r[4])]
         check("F6-4 포기 안내는 6개 언어 모두 잘리지 않음: 기본 창(680)은 -v 배지까지, 가장 좁은 창(490)은 로그 표시 없이 (D141)",
               len(rows) == 12 and not bad, f"넘침 {[' '.join(r[1:]) for r in bad]}, 행 {len(rows)} {stderr[-200:]}")
+    else:
+        print("  [건너뜀] F6-4 포기 안내 폭 (D141) — Windows 글꼴로 재는 시험")
 
     w, cm, ctrl, bridge = _gui()               # 송출하던 파일 없음
     dev = _dev()
@@ -3012,7 +3016,9 @@ def _text_rows(text: str, italic: bool = False) -> list[bytes]:
     img = QImage(900, 90, QImage.Format.Format_Grayscale8)
     img.fill(QColor(0, 0, 0))
     # offscreen Qt는 시스템 글꼴 목록이 없어 한글이 네모로 그려짐 → 글꼴 파일을 직접 등록
-    fid = QFontDatabase.addApplicationFont(str(Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts" / "malgun.ttf"))
+    fid = QFontDatabase.addApplicationFont(
+        "/System/Library/Fonts/AppleSDGothicNeo.ttc" if sys.platform == "darwin"
+        else str(Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts" / "malgun.ttf"))
     families = QFontDatabase.applicationFontFamilies(fid) if fid >= 0 else []
     font = QFont(families[0] if families else "Malgun Gothic", 40)
     font.setItalic(italic)
@@ -3066,7 +3072,10 @@ def _ocr_cases(check: Callable[[str, bool, str], None]) -> None:
         check("그림 자막 OCR: 진행 알림이 예외를 던지면 그 자리에서 멈춤", why == "멈춤" and len(calls) == 1,
               f"{why}, 알림 {calls}")
     sec = time.monotonic() - t0
-    check("그림 자막 OCR 시험 3초 이내 (D104)", sec <= 3.0, f"{sec:.1f}초")
+    if sys.platform == "win32":
+        check("그림 자막 OCR 시험 3초 이내 (D104)", sec <= 3.0, f"{sec:.1f}초")
+    else:
+        print(f"  [건너뜀] 그림 자막 OCR 시험 시간 (D104) — 개발 PC에서만 판정, 여기서는 {sec:.1f}초")
     _ocr_list_cases(check)
     _ocr_job_cases(check)
     _ocr_extract_cases(check)
@@ -4103,6 +4112,63 @@ def count_buffering(paths: list[str]) -> int:
     return 0
 
 
+# ===================== 실제 화면 캡처 (F11-2, D171) =====================
+def make_captures(out: Path) -> int:
+    """실제 플랫폼에서 본 창(파일 없음 | 조작 가능)과 도움말 8개 주제를 6개 언어·라이트·다크로 찍는다.
+    macOS는 도움말 메뉴 등록(Shift+Cmd+/)도 확인하고, 못 하면 1을 돌려준다."""
+    from PySide6.QtGui import QPainter, QPixmap
+    from PySide6.QtWidgets import QPushButton
+    from core.i18n import LANGUAGES, tr
+    from ui import macos
+    app = QApplication.instance() or QApplication([])
+    assert isinstance(app, QApplication)
+    out.mkdir(parents=True, exist_ok=True)
+    ok = True
+
+    def sheet(shots: list[Any], name: str) -> None:
+        w, h = max(s.width() for s in shots), max(s.height() for s in shots)
+        pm = QPixmap(w * 2, h * -(-len(shots) // 2))
+        pm.fill("#888888")
+        p = QPainter(pm)
+        for i, s in enumerate(shots):
+            s.setDevicePixelRatio(1)
+            p.drawPixmap(i % 2 * w, i // 2 * h, s)
+        p.end()
+        pm.save(str(out / name))
+
+    for mode in ("light", "dark"):
+        theme.apply_theme(app, mode)
+        w, cm, _ctrl, bridge = _gui()
+        _connect(w, cm, bridge)
+        for lang in LANGUAGES:
+            w._set_language(lang)                           # pylint: disable=protected-access
+            w._update_ui()                                  # pylint: disable=protected-access
+            QTest.qWait(200)
+            shots = [w.grab()]
+            for b in w.findChildren(QPushButton):
+                b.setEnabled(True)
+            shots.append(w.grab())
+            sheet(shots, f"main-{lang}-{mode}.png")
+            if sys.platform == "darwin":
+                got = macos.register_help_menu(tr("도움말"))
+                ok = ok and got
+                print(f"도움말 메뉴 등록 {lang}: {'예' if got else '아니요'}")
+            w.acts.help.trigger()
+            d = w._help                                     # pylint: disable=protected-access
+            shots = []
+            for i in range(d.topics.count()):
+                d.topics.setCurrentRow(i)
+                QTest.qWait(30)
+                shots.append(d.grab())
+            sheet(shots, f"help-{lang}-{mode}.png")
+            if sys.platform == "darwin":                    # 메뉴 막대는 창 밖이라 화면째로
+                subprocess.run(["screencapture", "-x", str(out / f"screen-{lang}-{mode}.png")], check=False)
+            d.close()
+        _close(w)
+    print(f"캡처 {len(list(out.glob('*.png')))}개: {out}")
+    return 0 if ok else 1
+
+
 # ===================== 실행 =====================
 # ===================== README 이미지 (D083, D089) =====================
 GIF_MAX = 2_000_000   # GIF 하나당. README가 빨리 열리도록 (D089, D125)
@@ -4284,6 +4350,7 @@ def main() -> int:   # 인자 해석·로그 준비만 하고 본 실행은 run(
                     help="실험: TV의 첫 자막 요청부터 이 시간 동안 자막 응답을 붙잡음 (뒤에서 추출 흉내)")
     ap.add_argument("--shots", action="store_true",
                     help="README 작동 장면 GIF(다크·라이트)를 docs/images/에 만듦 (D125)")
+    ap.add_argument("--capture", metavar="폴더", help="실제 화면으로 본 창·도움말 창을 6개 언어·두 테마로 캡처 (F11-2)")
     ap.add_argument("--count-buffering", nargs="*", metavar="로그",
                     help="GUI 로그에서 PLAYING→BUFFERING 횟수 판정 (D050). "
                          "생략 시 logs/castplayer*.log")
@@ -4318,6 +4385,8 @@ def run(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return count_buffering(args.count_buffering)
     if args.shots:
         return make_shots(app_dir() / "docs" / "images")
+    if args.capture:
+        return make_captures(Path(args.capture))
     if not args.file:
         ap.error("파일을 지정하세요 (또는 --selftest)")
 

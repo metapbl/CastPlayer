@@ -316,6 +316,8 @@ STRINGS: dict[str, str] = {
         "If something goes wrong",
     "기기를 찾지 못하면 TV가 켜져 있는지, PC와 TV가 같은 공유기에 연결돼 있는지 확인하세요.":
         "If no device is found, check that the TV is on and that the PC and the TV are connected to the same router.",
+    "macOS에서는 시스템 설정 → 개인정보 보호 및 보안 → 로컬 네트워크에서 허용했는지도 확인하세요.":
+        "On macOS, also check that access is allowed in System Settings → Privacy & Security → Local Network.",
     "기기는 연결되는데 영상이 나오지 않으면 방화벽이 막았을 수 있습니다. TV는 PC의 8765 포트로 영상을 받으므로, 개인 네트워크에서 CastPlayer를 허용하세요.":
         "If the device connects but no video appears, a firewall may be blocking it. The TV gets the video from port 8765 on the PC, so allow CastPlayer on private networks.",
     "큰 파일을 불러오는 데 오래 걸리면 {cancel}를 눌러 멈출 수 있습니다.":

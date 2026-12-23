@@ -125,8 +125,8 @@ STRINGS: dict[str, str] = {
         'пусто',
     '{names}을(를) 찾지 못했습니다.\n\n찾아본 곳:\n- {folder}\n- PATH 환경 변수\n\nPowerShell이나 명령 프롬프트에서 설치할 수 있습니다:\nwinget install Gyan.FFmpeg\n\n설치한 뒤 CastPlayer를 다시 실행해 주세요.':
         'Не найдено: {names}.\n\nГде искали:\n- {folder}\n- переменная среды PATH\n\nУстановить можно в PowerShell или командной строке:\nwinget install Gyan.FFmpeg\n\nПосле установки запустите CastPlayer снова.',
-    '{names}을(를) 찾지 못했습니다.\n\n찾아본 곳:\n- {folder}\n- PATH 환경 변수\n\n터미널에서 설치할 수 있습니다:\nbrew install ffmpeg\n\n설치한 뒤 CastPlayer를 다시 실행해 주세요.':
-        'Не найдено: {names}.\n\nГде искали:\n- {folder}\n- переменная среды PATH\n\nУстановить можно в Терминале:\nbrew install ffmpeg\n\nПосле установки запустите CastPlayer снова.',
+    '{names}을(를) 찾지 못했습니다.\n\n찾아본 곳:\n- {folder}\n- PATH 환경 변수\n\n터미널에서 설치할 수 있습니다:\nbrew install ffmpeg\n(Intel Mac은 README의 설치 절을 보세요)\n\n설치한 뒤 CastPlayer를 다시 실행해 주세요.':
+        'Не найдено: {names}.\n\nГде искали:\n- {folder}\n- переменная среды PATH\n\nУстановить можно в Терминале:\nbrew install ffmpeg\n(Для Mac с Intel см. раздел «Установка» в README)\n\nПосле установки запустите CastPlayer снова.',
     '로그 파일을 만들 수 없습니다: {path} ({err})':
         'Не удалось создать файл журнала: {path} ({err})',
     '{err}\n\nCastPlayer가 이미 실행 중이거나 다른 프로그램이 포트 {port}를 쓰고 있습니다.\nconfig.json의 server_port로 포트를 바꿀 수 있습니다.':

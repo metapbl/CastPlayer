@@ -17,6 +17,8 @@ drop_*.log
 
 # 사용자가 직접 넣는 외부 실행 파일
 bin/*.exe
+bin/ffmpeg
+bin/ffprobe
 
 # 시험용 영상·자막 (저장소에 넣지 않음)
 *.mp4

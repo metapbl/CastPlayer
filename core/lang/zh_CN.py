@@ -125,8 +125,8 @@ STRINGS: dict[str, str] = {
         '空',
     '{names}을(를) 찾지 못했습니다.\n\n찾아본 곳:\n- {folder}\n- PATH 환경 변수\n\nPowerShell이나 명령 프롬프트에서 설치할 수 있습니다:\nwinget install Gyan.FFmpeg\n\n설치한 뒤 CastPlayer를 다시 실행해 주세요.':
         '未找到 {names}。\n\n查找位置：\n- {folder}\n- PATH 环境变量\n\n可以在 PowerShell 或命令提示符中安装：\nwinget install Gyan.FFmpeg\n\n安装后请重新运行 CastPlayer。',
-    '{names}을(를) 찾지 못했습니다.\n\n찾아본 곳:\n- {folder}\n- PATH 환경 변수\n\n터미널에서 설치할 수 있습니다:\nbrew install ffmpeg\n\n설치한 뒤 CastPlayer를 다시 실행해 주세요.':
-        '未找到 {names}。\n\n查找位置：\n- {folder}\n- PATH 环境变量\n\n可以在终端中安装：\nbrew install ffmpeg\n\n安装后请重新运行 CastPlayer。',
+    '{names}을(를) 찾지 못했습니다.\n\n찾아본 곳:\n- {folder}\n- PATH 환경 변수\n\n터미널에서 설치할 수 있습니다:\nbrew install ffmpeg\n(Intel Mac은 README의 설치 절을 보세요)\n\n설치한 뒤 CastPlayer를 다시 실행해 주세요.':
+        '未找到 {names}。\n\n查找位置：\n- {folder}\n- PATH 环境变量\n\n可以在终端中安装：\nbrew install ffmpeg\n（Intel Mac 请参阅 README 的安装一节）\n\n安装后请重新运行 CastPlayer。',
     '로그 파일을 만들 수 없습니다: {path} ({err})':
         '无法创建日志文件：{path}（{err}）',
     '{err}\n\nCastPlayer가 이미 실행 중이거나 다른 프로그램이 포트 {port}를 쓰고 있습니다.\nconfig.json의 server_port로 포트를 바꿀 수 있습니다.':

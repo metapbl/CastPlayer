@@ -29,7 +29,18 @@ jobs:
           python-version: "3.13"
 
       - name: Install ffmpeg
+        if: inputs.runner != 'macos-15-intel'
         run: brew install ffmpeg
+
+      # Homebrew는 Intel용 완성 파일을 더 만들지 않아 몇 시간씩 컴파일한다 (D175)
+      - name: Install ffmpeg on an Intel Mac, as in the README
+        if: inputs.runner == 'macos-15-intel'
+        run: |
+          mkdir -p bin
+          curl -fLO https://evermeet.cx/ffmpeg/ffmpeg-9.1.zip
+          curl -fLO https://evermeet.cx/ffmpeg/ffprobe-9.1.zip
+          unzip -o ffmpeg-9.1.zip -d bin
+          unzip -o ffprobe-9.1.zip -d bin
 
       - name: Install as in the README
         run: |

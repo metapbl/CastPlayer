@@ -181,6 +181,7 @@
 | D172 | 2026-12-23 | PRD 변경 | 세부 기본값: F1은 모든 OS, macOS는 도움말 메뉴를 시스템에 등록해 ⇧⌘/로 펼침(GainDB·AVD 방식, Cmd+?는 시스템이 먼저 받음). 메뉴 "정보" → "도움말". 창은 비모달·하나. 단축키 글자는 앱의 단축키에서 읽음. 한국어만 사용자 검수, AI 번역 안내는 README. macOS 재인코딩은 libx264. 강제 종료 때 ffmpeg가 남는 것은 한계로 둠. Actions는 수동 시작·읽기 권한·비밀값 없음 | [AI] | Q136 | - | 확정 (PRD 승인 2026-12-23) |
 | D173 | 2026-12-23 | PRD 변경 | 실기기 확인은 사용자의 Intel Mac(macOS 15)에서 함. 그림 자막 변환은 이 Mac에서 안 되므로 GitHub의 Apple Silicon 실행기로만 확인. 지금 `requirements.txt`는 Intel Mac에서 onnxruntime 1.32.0 설치 파일이 없어 설치 전체가 실패하므로, 그런 Mac에서는 그림 자막 패키지를 건너뛰게 함 [AI]. zeroconf 0.151.5도 Intel Mac용 설치 파일이 없어 소스에서 설치됨(되는지는 실기기에서 확인) | [U] | Q137 | Intel에만 onnxruntime 1.23.2 이하 사용(그림 자막도 되지만 미검증) | 확정 (PRD 승인 2026-12-23) |
 | D174 | 2026-12-23 | 구현 | `requirements.txt`의 pychromecast를 시험해 온 14.0.10으로 고정 [AI]. 2026-12 새로 나온 14.1.1은 `send_message`에 자체 잠금을 넣는 등 우리가 감싸는 내부(D073)가 바뀌어, 소스 설치가 시험하지 않은 조합이 됨. 14.1.1로 올리기는 실기기 시험과 함께 따로 (O106에 도움이 될 수 있음) | GitHub macOS 실행기 첫 실행 |
+| D175 | 2026-12-23 | 구현 | Intel Mac의 ffmpeg는 evermeet.cx의 완성 파일을 `bin/`에 넣도록 안내 [U]. Homebrew는 Intel용 완성 파일을 더 만들지 않아(2026-09부터 Tier 3) `brew install ffmpeg`가 몇 시간씩 컴파일함. evermeet.cx는 ffmpeg.org가 macOS용으로 연결한 곳. 버린 안: martin-riedl.de(공증·체크섬 있음, Intel용은 2027-01부터 중단) | GitHub Intel 실행기에서 30분 초과 |
 
 ## 재논의 금지 규칙
 상태가 '확정'이고 버린 안이 적힌 결정은, 새로운 사실이 없으면 다시 제안하지 않는다.

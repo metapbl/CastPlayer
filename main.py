@@ -132,7 +132,7 @@ def main() -> int:
         text = (tr("{names}을(를) 찾지 못했습니다.\n\n"
                    "찾아본 곳:\n- {folder}\n- PATH 환경 변수\n\n"
                    "터미널에서 설치할 수 있습니다:\n"
-                   "brew install ffmpeg\n\n"
+                   "brew install ffmpeg\n(Intel Mac은 README의 설치 절을 보세요)\n\n"
                    "설치한 뒤 CastPlayer를 다시 실행해 주세요.", **where) if sys.platform == "darwin" else
                 tr("{names}을(를) 찾지 못했습니다.\n\n"
                    "찾아본 곳:\n- {folder}\n- PATH 환경 변수\n\n"

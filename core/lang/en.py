@@ -79,10 +79,10 @@ STRINGS: dict[str, str] = {
         "You can install it from PowerShell or Command Prompt:\nwinget install Gyan.FFmpeg\n\n"
         "Run CastPlayer again after installing.",
     "{names}을(를) 찾지 못했습니다.\n\n찾아본 곳:\n- {folder}\n- PATH 환경 변수\n\n"
-    "터미널에서 설치할 수 있습니다:\nbrew install ffmpeg\n\n"
+    "터미널에서 설치할 수 있습니다:\nbrew install ffmpeg\n(Intel Mac은 README의 설치 절을 보세요)\n\n"
     "설치한 뒤 CastPlayer를 다시 실행해 주세요.":
         "{names} not found.\n\nLooked in:\n- {folder}\n- the PATH environment variable\n\n"
-        "You can install it from Terminal:\nbrew install ffmpeg\n\n"
+        "You can install it from Terminal:\nbrew install ffmpeg\n(On an Intel Mac, see Installation in the README)\n\n"
         "Run CastPlayer again after installing.",
     "로그 파일을 만들 수 없습니다: {path} ({err})": "Could not create the log file: {path} ({err})",
     "{err}\n\nCastPlayer가 이미 실행 중이거나 다른 프로그램이 포트 {port}를 쓰고 있습니다.\n"

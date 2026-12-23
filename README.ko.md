@@ -19,7 +19,7 @@
   <a href="#요구-사항"><img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-0078D4?style=flat-square"></a>
 </p>
 
-<p align="center">Windows PC의 로컬 동영상을 Chromecast with Google TV로 보내는 가벼운 프로그램. PC는 리모컨, 재생은 TV가 합니다.</p>
+<p align="center">Windows PC의 로컬 동영상을 Chromecast with Google TV로 보내는 가벼운 프로그램. macOS에서는 소스로 실행합니다. PC는 리모컨, 재생은 TV가 합니다.</p>
 
 ## 기능
 
@@ -33,13 +33,14 @@
 
 | 밝게 | 어둡게 |
 |---|---|
-| <img src="docs/images/demo-light-en-v3.gif" alt="TV에 연결하고 동영상을 열어 불러온 뒤 탐색하고 음성·자막을 바꾸는 장면"> | <img src="docs/images/demo-dark-ko-v3.gif" alt="TV에 연결하고 동영상을 열어 불러온 뒤 탐색하고 음성·자막을 바꾸는 장면"> |
+| <img src="docs/images/demo-light-en-v4.gif" alt="TV에 연결하고 동영상을 열어 불러온 뒤 탐색하고 음성·자막을 바꾸는 장면"> | <img src="docs/images/demo-dark-ko-v4.gif" alt="TV에 연결하고 동영상을 열어 불러온 뒤 탐색하고 음성·자막을 바꾸는 장면"> |
 
 예시 썸네일: Johannes Vermeer, Girl with a Pearl Earring (c. 1665), public domain.
 
 ## 요구 사항
 
 - Windows 11 (Windows 10은 동작할 수 있으나 시험하지 않았습니다)
+- macOS는 14 이상, 소스에서 실행. 그림 자막 변환은 macOS 15 이상의 Apple Silicon Mac에서만 됩니다
 - 같은 네트워크(서브넷)에 있는 Chromecast with Google TV
 - ffmpeg·ffprobe ([설치](#설치) 참고. 이 프로그램에 들어 있지 않습니다)
 
@@ -76,6 +77,38 @@ python -m venv .venv
 
 `-v`를 붙이면 이번 실행만 자세한 로그(DEBUG)를 남깁니다.
 
+#### macOS
+
+1. Python 3.13과 ffmpeg를 설치합니다. Apple Silicon Mac은 Homebrew로 설치합니다.
+
+   ```
+   brew install ffmpeg
+   ```
+
+   Intel Mac에서는 Homebrew가 ffmpeg를 몇 시간 동안 직접 컴파일합니다. 대신 ffmpeg.org가 macOS용으로 연결해 둔 [evermeet.cx](https://evermeet.cx/ffmpeg/)의 완성 파일을 `bin/` 폴더에 넣으세요. 소스 폴더에서:
+
+   ```
+   mkdir -p bin
+   curl -fLO https://evermeet.cx/ffmpeg/ffmpeg-9.1.zip
+   curl -fLO https://evermeet.cx/ffmpeg/ffprobe-9.1.zip
+   unzip -o ffmpeg-9.1.zip -d bin
+   unzip -o ffprobe-9.1.zip -d bin
+   ```
+
+2. 소스 폴더에서 설치하고 실행합니다.
+
+   ```
+   python3.13 -m venv .venv
+   .venv/bin/pip install -r requirements.txt
+   .venv/bin/pip install --no-deps pgsrip==0.4.0
+   .venv/bin/python -m core.ocr --fetch
+   .venv/bin/python main.py
+   ```
+
+처음 실행하면 macOS가 로컬 네트워크의 기기를 찾도록 허용할지 묻습니다. **허용**을 누르지 않으면 TV를 찾지 못합니다. 나중에 시스템 설정 → 개인정보 보호 및 보안 → 로컬 네트워크에서 바꿀 수 있습니다.
+
+macOS 14와 Intel Mac에서는 OCR 패키지를 건너뛰고, 그림 자막은 "지원 안 함"으로 회색으로 보입니다. 나머지는 똑같이 동작합니다.
+
 ## 사용법
 
 1. 실행하면 기기를 찾아 마지막에 쓴 기기에 자동으로 연결합니다. 처음이면 목록에서 기기를 고르고 **연결**을 누릅니다.
@@ -86,7 +119,7 @@ python -m venv .venv
 
 ### 화면 언어
 
-처음 실행하면 Windows 표시 언어를 따르고, 6개 언어에 없으면 English로 보입니다.
+처음 실행하면 시스템 표시 언어를 따르고, 6개 언어에 없으면 English로 보입니다.
 **옵션 → 언어**에서 바꿀 수 있고, 다시 켜지 않아도 바로 바뀝니다.
 
 ### 단축키
@@ -100,9 +133,11 @@ python -m venv .venv
 | S | 정지 (TV 플레이어 종료) |
 | Ctrl+O | 파일 열기 |
 | F5 | 기기 다시 찾기 |
-| F1 | 도움말 (단축키·지원 형식) |
+| F1 | 주제별 도움말 |
 | Ctrl+Q | 프로그램 종료 |
 | Shift+클릭 | 자막 싱크 버튼을 0.1초 단위로 |
+
+Mac에서는 Ctrl 대신 ⌘를 씁니다.
 
 ### 송출 방식
 

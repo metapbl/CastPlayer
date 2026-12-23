@@ -19,7 +19,7 @@
   <a href="#requisitos"><img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-0078D4?style=flat-square"></a>
 </p>
 
-<p align="center">Una aplicación ligera para Windows que envía vídeos locales a Chromecast with Google TV. El PC es el mando; el televisor reproduce.</p>
+<p align="center">Una aplicación ligera para Windows (y para macOS, desde el código fuente) que envía vídeos locales a Chromecast with Google TV. El PC es el mando; el televisor reproduce.</p>
 
 ## Funciones
 
@@ -33,13 +33,14 @@
 
 | Claro | Oscuro |
 |---|---|
-| <img src="docs/images/demo-light-en-v3.gif" alt="Conectar a un televisor, abrir un vídeo, cargarlo y luego buscar y cambiar el audio y los subtítulos"> | <img src="docs/images/demo-dark-ko-v3.gif" alt="Conectar a un televisor, abrir un vídeo, cargarlo y luego buscar y cambiar el audio y los subtítulos"> |
+| <img src="docs/images/demo-light-en-v4.gif" alt="Conectar a un televisor, abrir un vídeo, cargarlo y luego buscar y cambiar el audio y los subtítulos"> | <img src="docs/images/demo-dark-ko-v4.gif" alt="Conectar a un televisor, abrir un vídeo, cargarlo y luego buscar y cambiar el audio y los subtítulos"> |
 
 Miniatura de ejemplo: Johannes Vermeer, Girl with a Pearl Earring (c. 1665), public domain.
 
 ## Requisitos
 
 - Windows 11 (Windows 10 puede funcionar, pero no se ha probado)
+- macOS 14 o posterior, desde el código fuente. Para convertir subtítulos de imagen se necesita macOS 15 o posterior en un Mac con Apple Silicon
 - Un Chromecast with Google TV en la misma red (subred)
 - ffmpeg y ffprobe (ver [Instalación](#instalación); no se incluyen)
 
@@ -76,6 +77,38 @@ python -m venv .venv
 
 Añade `-v` para escribir un registro detallado (DEBUG) solo en esa ejecución.
 
+#### macOS
+
+1. Instala Python 3.13 y ffmpeg. En un Mac con Apple Silicon, usa Homebrew:
+
+   ```
+   brew install ffmpeg
+   ```
+
+   En un Mac con Intel, Homebrew tardaría horas en compilar ffmpeg. En su lugar, pon en la carpeta `bin/` los archivos ya compilados de [evermeet.cx](https://evermeet.cx/ffmpeg/), los que enlaza ffmpeg.org para macOS. En la carpeta del código fuente:
+
+   ```
+   mkdir -p bin
+   curl -fLO https://evermeet.cx/ffmpeg/ffmpeg-9.1.zip
+   curl -fLO https://evermeet.cx/ffmpeg/ffprobe-9.1.zip
+   unzip -o ffmpeg-9.1.zip -d bin
+   unzip -o ffprobe-9.1.zip -d bin
+   ```
+
+2. En la carpeta del código fuente, instala la aplicación y ejecútala:
+
+   ```
+   python3.13 -m venv .venv
+   .venv/bin/pip install -r requirements.txt
+   .venv/bin/pip install --no-deps pgsrip==0.4.0
+   .venv/bin/python -m core.ocr --fetch
+   .venv/bin/python main.py
+   ```
+
+En el primer inicio, macOS pregunta si se permite buscar dispositivos en la red local. Elige **Permitir**; si no, no se encontrará el televisor. Puedes cambiarlo después en Ajustes del Sistema → Privacidad y seguridad → Red local.
+
+En macOS 14 y en los Mac con Intel se omiten los paquetes de OCR, y los subtítulos de imagen aparecen en gris como "no compatible". Todo lo demás funciona igual.
+
 ## Uso
 
 1. Al iniciarse, la aplicación busca dispositivos y se conecta al último que usaste. La primera vez, elige un dispositivo de la lista y pulsa **Conectar**.
@@ -86,7 +119,7 @@ Si tu dispositivo no aparece, usa **Menú → Añadir dispositivo por IP…** e 
 
 ### Idioma de la interfaz
 
-En el primer inicio, la aplicación sigue el idioma de visualización de Windows y usa English si ese idioma no es uno de los seis.
+En el primer inicio, la aplicación sigue el idioma de visualización del sistema y usa English si ese idioma no es uno de los seis.
 Cámbialo en **Opciones → Idioma**. El cambio se aplica al momento, sin reiniciar.
 
 ### Atajos de teclado
@@ -100,9 +133,11 @@ Cámbialo en **Opciones → Idioma**. El cambio se aplica al momento, sin reinic
 | S | Detener (cierra el reproductor del televisor) |
 | Ctrl+O | Abrir archivo |
 | F5 | Buscar dispositivos de nuevo |
-| F1 | Ayuda (atajos y formatos compatibles) |
+| F1 | Ayuda por temas |
 | Ctrl+Q | Salir |
 | Mayús+clic | Botones de sincronía de subtítulos en pasos de 0,1 s |
+
+En un Mac, usa ⌘ en lugar de Ctrl.
 
 ### Modos de envío
 

@@ -19,7 +19,7 @@
   <a href="#系统要求"><img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-0078D4?style=flat-square"></a>
 </p>
 
-<p align="center">一款轻量的 Windows 应用，把本地视频投放到 Chromecast with Google TV。PC 只当遥控器，由电视播放。</p>
+<p align="center">一款轻量的 Windows 应用（在 macOS 上可从源码运行），把本地视频投放到 Chromecast with Google TV。PC 只当遥控器，由电视播放。</p>
 
 ## 功能
 
@@ -33,13 +33,14 @@
 
 | 浅色 | 深色 |
 |---|---|
-| <img src="docs/images/demo-light-en-v3.gif" alt="连接电视、打开视频、加载，然后跳转并切换音轨和字幕"> | <img src="docs/images/demo-dark-ko-v3.gif" alt="连接电视、打开视频、加载，然后跳转并切换音轨和字幕"> |
+| <img src="docs/images/demo-light-en-v4.gif" alt="连接电视、打开视频、加载，然后跳转并切换音轨和字幕"> | <img src="docs/images/demo-dark-ko-v4.gif" alt="连接电视、打开视频、加载，然后跳转并切换音轨和字幕"> |
 
 示例缩略图：Johannes Vermeer, Girl with a Pearl Earring (c. 1665), public domain.
 
 ## 系统要求
 
 - Windows 11（Windows 10 可能可用，但未经测试）
+- macOS 14 或更高版本，从源码运行。转换图像字幕需要搭载 Apple Silicon 的 Mac 和 macOS 15 或更高版本
 - 同一网络（子网）中的 Chromecast with Google TV
 - ffmpeg 和 ffprobe（见[安装](#安装)；本程序不附带）
 
@@ -76,6 +77,38 @@ python -m venv .venv
 
 加上 `-v` 时，仅本次运行写入详细（DEBUG）日志。
 
+#### macOS
+
+1. 安装 Python 3.13 和 ffmpeg。Apple Silicon Mac 使用 Homebrew：
+
+   ```
+   brew install ffmpeg
+   ```
+
+   在 Intel Mac 上，Homebrew 会花几个小时编译 ffmpeg。请改用 ffmpeg.org 为 macOS 链接的 [evermeet.cx](https://evermeet.cx/ffmpeg/) 的现成文件，放入 `bin/` 文件夹。在源码文件夹中：
+
+   ```
+   mkdir -p bin
+   curl -fLO https://evermeet.cx/ffmpeg/ffmpeg-9.1.zip
+   curl -fLO https://evermeet.cx/ffmpeg/ffprobe-9.1.zip
+   unzip -o ffmpeg-9.1.zip -d bin
+   unzip -o ffprobe-9.1.zip -d bin
+   ```
+
+2. 在源码文件夹中安装并运行：
+
+   ```
+   python3.13 -m venv .venv
+   .venv/bin/pip install -r requirements.txt
+   .venv/bin/pip install --no-deps pgsrip==0.4.0
+   .venv/bin/python -m core.ocr --fetch
+   .venv/bin/python main.py
+   ```
+
+首次运行时，macOS 会询问是否允许查找本地网络中的设备。请选择**允许**，否则找不到电视。之后可以在 系统设置 → 隐私与安全性 → 本地网络 中更改。
+
+在 macOS 14 和 Intel Mac 上会跳过 OCR 软件包，图像字幕显示为灰色的"不支持"。其他功能相同。
+
 ## 使用方法
 
 1. 启动后，程序会搜索设备并自动连接上次使用的设备。首次使用时，从列表中选择设备并按 **连接**。
@@ -86,7 +119,7 @@ python -m venv .venv
 
 ### 界面语言
 
-首次启动时跟随 Windows 显示语言；如果该语言不在这六种之中，则使用 English。
+首次启动时跟随系统显示语言；如果该语言不在这六种之中，则使用 English。
 可在 **选项 → 语言** 中更改，无需重启即可立即生效。
 
 ### 快捷键
@@ -100,9 +133,11 @@ python -m venv .venv
 | S | 停止（关闭电视播放器） |
 | Ctrl+O | 打开文件 |
 | F5 | 重新搜索设备 |
-| F1 | 帮助（快捷键与支持格式） |
+| F1 | 按主题查看帮助 |
 | Ctrl+Q | 退出 |
 | Shift+单击 | 字幕同步按钮改为 0.1 秒步进 |
+
+在 Mac 上用 ⌘ 代替 Ctrl。
 
 ### 投放方式
 

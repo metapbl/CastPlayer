@@ -19,7 +19,7 @@
   <a href="#動作環境"><img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-0078D4?style=flat-square"></a>
 </p>
 
-<p align="center">ローカル動画を Chromecast with Google TV に送る軽量な Windows アプリ。PC はリモコン、再生はテレビが行います。</p>
+<p align="center">ローカル動画を Chromecast with Google TV に送る軽量な Windows アプリ（macOS ではソースから実行）。PC はリモコン、再生はテレビが行います。</p>
 
 ## 機能
 
@@ -33,13 +33,14 @@
 
 | ライト | ダーク |
 |---|---|
-| <img src="docs/images/demo-light-en-v3.gif" alt="テレビに接続し、動画を開いて読み込み、シークして音声と字幕を切り替える様子"> | <img src="docs/images/demo-dark-ko-v3.gif" alt="テレビに接続し、動画を開いて読み込み、シークして音声と字幕を切り替える様子"> |
+| <img src="docs/images/demo-light-en-v4.gif" alt="テレビに接続し、動画を開いて読み込み、シークして音声と字幕を切り替える様子"> | <img src="docs/images/demo-dark-ko-v4.gif" alt="テレビに接続し、動画を開いて読み込み、シークして音声と字幕を切り替える様子"> |
 
 サンプルのサムネイル：Johannes Vermeer, Girl with a Pearl Earring (c. 1665), public domain.
 
 ## 動作環境
 
 - Windows 11（Windows 10 でも動く可能性はありますが、テストしていません）
+- macOS は 14 以降、ソースから実行。画像字幕の変換には macOS 15 以降の Apple Silicon Mac が必要です
 - 同じネットワーク（サブネット）にある Chromecast with Google TV
 - ffmpeg と ffprobe（[インストール](#インストール)を参照。同梱していません）
 
@@ -76,6 +77,38 @@ python -m venv .venv
 
 `-v` を付けると、その実行だけ詳細な（DEBUG）ログを書き出します。
 
+#### macOS
+
+1. Python 3.13 と ffmpeg をインストールします。Apple Silicon Mac では Homebrew を使います。
+
+   ```
+   brew install ffmpeg
+   ```
+
+   Intel Mac では、Homebrew が ffmpeg を何時間もかけてコンパイルします。代わりに、ffmpeg.org が macOS 用としてリンクしている [evermeet.cx](https://evermeet.cx/ffmpeg/) のビルド済みファイルを `bin/` フォルダーに入れてください。ソースのフォルダーで：
+
+   ```
+   mkdir -p bin
+   curl -fLO https://evermeet.cx/ffmpeg/ffmpeg-9.1.zip
+   curl -fLO https://evermeet.cx/ffmpeg/ffprobe-9.1.zip
+   unzip -o ffmpeg-9.1.zip -d bin
+   unzip -o ffprobe-9.1.zip -d bin
+   ```
+
+2. ソースのフォルダーでインストールして実行します。
+
+   ```
+   python3.13 -m venv .venv
+   .venv/bin/pip install -r requirements.txt
+   .venv/bin/pip install --no-deps pgsrip==0.4.0
+   .venv/bin/python -m core.ocr --fetch
+   .venv/bin/python main.py
+   ```
+
+初回起動時に、ローカルネットワーク上のデバイスの検索を許可するか macOS が確認します。**許可** を選ばないとテレビが見つかりません。後から システム設定 → プライバシーとセキュリティ → ローカルネットワーク で変更できます。
+
+macOS 14 と Intel Mac では OCR パッケージを省き、画像字幕は「非対応」としてグレーで表示されます。そのほかは同じように動きます。
+
 ## 使い方
 
 1. 起動するとデバイスを探し、前回使ったデバイスに自動で接続します。初回は一覧からデバイスを選び、**接続** を押します。
@@ -86,7 +119,7 @@ python -m venv .venv
 
 ### 画面の言語
 
-初回起動時は Windows の表示言語に従い、6 つの言語にない場合は English になります。
+初回起動時は システムの表示言語に従い、6 つの言語にない場合は English になります。
 **オプション → 言語** で変更でき、再起動しなくてもすぐに切り替わります。
 
 ### ショートカット
@@ -100,9 +133,11 @@ python -m venv .venv
 | S | 停止（テレビのプレーヤーを終了） |
 | Ctrl+O | ファイルを開く |
 | F5 | デバイスを再検索 |
-| F1 | ヘルプ（ショートカットキーと対応形式） |
+| F1 | トピック別のヘルプ |
 | Ctrl+Q | 終了 |
 | Shift+クリック | 字幕同期ボタンを 0.1 秒単位で |
+
+Mac では Ctrl の代わりに ⌘ を使います。
 
 ### 送信方式
 

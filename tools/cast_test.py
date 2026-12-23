@@ -4198,7 +4198,7 @@ GIF_MAX = 2_000_000   # GIF 하나당. README가 빨리 열리도록 (D089, D125
 SCENE_SEC = 1.25      # 장면 하나를 보여 주는 시간
 RESIZE_STEPS, RESIZE_SEC = 6, 0.06   # 창 높이가 바뀌는 사이 장면 수(-1)와 장 당 시간 (D131)
 GIF_MARGIN = 24       # 창 둘레 바탕 여백·그림자 (D131)
-GIF_VERSION = 3       # 그림을 바꾸면 올림: 같은 이름이면 GitHub 이미지 캐시가 옛 그림을 보여 줌 (D130)
+GIF_VERSION = 4       # 그림을 바꾸면 올림: 같은 이름이면 GitHub 이미지 캐시가 옛 그림을 보여 줌 (D130)
 
 
 def make_shots(out: Path) -> int:

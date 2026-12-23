@@ -17,7 +17,7 @@
   <a href="#requirements"><img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-0078D4?style=flat-square"></a>
 </p>
 
-<p align="center">A lightweight Windows app that casts local videos to Chromecast with Google TV. The PC is the remote; the TV plays.</p>
+<p align="center">A lightweight app for Windows (and macOS, run from source) that casts local videos to Chromecast with Google TV. The PC is the remote; the TV plays.</p>
 
 ## Features
 
@@ -31,13 +31,14 @@
 
 | Light | Dark |
 |---|---|
-| <img src="docs/images/demo-light-en-v3.gif" alt="Connecting to a TV, opening a video, loading it, then seeking and changing audio and subtitles"> | <img src="docs/images/demo-dark-ko-v3.gif" alt="Connecting to a TV, opening a video, loading it, then seeking and changing audio and subtitles"> |
+| <img src="docs/images/demo-light-en-v4.gif" alt="Connecting to a TV, opening a video, loading it, then seeking and changing audio and subtitles"> | <img src="docs/images/demo-dark-ko-v4.gif" alt="Connecting to a TV, opening a video, loading it, then seeking and changing audio and subtitles"> |
 
 Sample thumbnail: Johannes Vermeer, Girl with a Pearl Earring (c. 1665), public domain.
 
 ## Requirements
 
 - Windows 11 (Windows 10 may work but is not tested)
+- macOS 14 or later, run from source. Converting image subtitles needs macOS 15 or later on Apple Silicon
 - A Chromecast with Google TV on the same network (subnet)
 - ffmpeg and ffprobe (see [Installation](#installation); they are not included)
 
@@ -74,6 +75,38 @@ python -m venv .venv
 
 Add `-v` to write a detailed (DEBUG) log for that run only.
 
+#### macOS
+
+1. Install Python 3.13 and ffmpeg. On a Mac with Apple Silicon, use Homebrew:
+
+   ```
+   brew install ffmpeg
+   ```
+
+   On an Intel Mac, Homebrew would compile ffmpeg for hours. Put the ready-made files from [evermeet.cx](https://evermeet.cx/ffmpeg/), the macOS builds that ffmpeg.org links to, into the `bin/` folder instead. In the source folder:
+
+   ```
+   mkdir -p bin
+   curl -fLO https://evermeet.cx/ffmpeg/ffmpeg-9.1.zip
+   curl -fLO https://evermeet.cx/ffmpeg/ffprobe-9.1.zip
+   unzip -o ffmpeg-9.1.zip -d bin
+   unzip -o ffprobe-9.1.zip -d bin
+   ```
+
+2. In the source folder, install the app and run it:
+
+   ```
+   python3.13 -m venv .venv
+   .venv/bin/pip install -r requirements.txt
+   .venv/bin/pip install --no-deps pgsrip==0.4.0
+   .venv/bin/python -m core.ocr --fetch
+   .venv/bin/python main.py
+   ```
+
+On first run, macOS asks whether to allow finding devices on local networks. Choose **Allow**, or no TV is found. You can change this later in System Settings → Privacy & Security → Local Network.
+
+On macOS 14 and on Intel Macs the OCR packages are skipped, and image subtitles appear greyed out as "not supported". Everything else works the same.
+
 ## Usage
 
 1. On start, the app finds devices and connects to the one you used last. The first time, pick a device from the list and press **Connect**.
@@ -84,7 +117,7 @@ If your device does not appear, use **Menu → Add device by IP…** and enter t
 
 ### Interface language
 
-On first start the app follows the Windows display language, and uses English if that language is not one of the six.
+On first start the app follows the system display language, and uses English if that language is not one of the six.
 Change it in **Options → Language**. The change applies at once, without restarting.
 
 ### Shortcuts
@@ -98,9 +131,11 @@ Change it in **Options → Language**. The change applies at once, without resta
 | S | Stop (closes the player on the TV) |
 | Ctrl+O | Open file |
 | F5 | Search for devices again |
-| F1 | Help (shortcuts and supported formats) |
+| F1 | Help, by topic |
 | Ctrl+Q | Quit |
 | Shift+click | Subtitle sync buttons in 0.1-second steps |
+
+On a Mac, use ⌘ instead of Ctrl.
 
 ### Casting modes
 

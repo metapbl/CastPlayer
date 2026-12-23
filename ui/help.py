@@ -13,16 +13,76 @@ from PySide6.QtGui import QTextDocument
 from PySide6.QtWidgets import (QDialog, QHBoxLayout, QListWidget, QPushButton, QTextBrowser,
                                QVBoxLayout, QWidget)
 
-from core.i18n import N_, tr
+from core.i18n import N_, language, tr
+from core.subtitles import SUB_EXTS
 from ui import theme
 
-MODES = (   # 이름은 재생 카드와 같은 말 (D126)
-    (N_("그대로 보냄"), (N_("mp4"), N_("H.264·HEVC 영상 + AAC·MP3 음성"))),
-    (N_("HLS 변환"), (N_("mkv·avi·mov·ts 등"), N_("mp4에서 다른 음성 트랙을 고를 때"))),
-    (N_("HLS 재인코딩"), (N_("10비트 H.264"), N_("XviD 등 TV가 못 읽는 영상"),
-                       N_("PC 자원 사용"), N_("화질 조금 낮아짐"))),
+REPO = "https://github.com/metapbl/CastPlayer"
+README = {   # 화면 언어 → (README 파일, 설치 절의 주소)
+    "en": ("README.md", "installation"), "ko": ("README.ko.md", "%EC%84%A4%EC%B9%98"), "zh_CN": ("README.zh-CN.md", "安装"),
+    "ja": ("README.ja.md", "インストール"), "es": ("README.es.md", "instalación"), "ru": ("README.ru.md", "установка"),
+}
+NAMES = {    # 글 속의 {이름} → 화면에 쓰는 번역 키. 화면 글자를 글에 직접 쓰지 않는다
+    "menu": N_("메뉴"), "open": N_("파일 열기…"), "rescan": N_("기기 다시 찾기"), "add_ip": N_("IP로 기기 추가…"),
+    "disconnect": N_("기기 연결 해제"), "options": N_("옵션"), "auto": N_("시작 시 마지막 기기 자동 연결"),
+    "log": N_("로그 기록"), "open_logs": N_("로그 폴더 열기"), "connect": N_("연결"), "resume": N_("이어서 재생"),
+    "cancel": N_("취소"), "audio": N_("음성"), "sub": N_("자막"), "size": N_("자막 크기"), "sync": N_("자막 싱크"),
+    "off": N_("끄기"), "direct": N_("그대로 보냄"), "remux": N_("HLS 변환"), "transcode": N_("HLS 재인코딩"),
+    "nolang": N_("이 언어는 변환 못 함"), "unsupported": N_("지원 안 함"),
+}
+TOPICS = (   # (제목, 문단들)
+    (N_("빠른 시작"), (
+        N_("1. TV와 PC를 같은 네트워크에 연결하고 프로그램을 켭니다. 처음에는 목록에서 기기를 고르고 {connect}을 누르세요. "
+           "다음부터는 마지막에 쓴 기기에 자동으로 연결합니다. 파일은 기기에 연결된 뒤에 열 수 있습니다."),
+        N_("2. 동영상 파일을 창으로 끌어다 놓거나 {menu} → {open}로 엽니다. 준비가 끝나면 TV에서 바로 재생됩니다. "
+           "PC 화면에는 영상이 나오지 않습니다."),
+        N_("3. 창의 버튼이나 단축키, TV 리모컨으로 조작합니다. 정지하거나 프로그램을 끄면 TV의 플레이어도 종료됩니다. "
+           "영상은 PC가 계속 보내 주므로, 보는 동안 PC를 끄거나 절전 상태로 두지 마세요."),
+        N_("원본 동영상과 자막 파일은 바꾸지 않습니다. 꺼내거나 변환한 자막은 임시로만 두고, 프로그램을 끄면 지웁니다."))),
+    (N_("기기 연결"), (
+        N_("기기가 목록에 없으면 {menu} → {rescan}를 누르세요. 그래도 없으면 {menu} → {add_ip}에 TV의 IP 주소를 넣고, "
+           "목록에 나타난 기기를 골라 {connect}을 누르세요. IP 주소는 TV의 네트워크 설정에서 볼 수 있습니다."),
+        N_("재생 중에 연결이 끊겨도 2분 안에 다시 연결되면 보던 자리에서 이어집니다. 그보다 오래 걸리면 재생을 정리하고, "
+           "기기가 다시 보일 때 {connect} 버튼이 {resume}으로 바뀝니다. 누르면 끊긴 위치부터 이어집니다. "
+           "이 위치는 다른 파일을 열거나 다른 기기에 연결하거나 프로그램을 끄면 잊습니다."),
+        N_("{menu} → {disconnect}를 누르면 TV의 재생을 멈추고 연결을 끊습니다. 다시 연결해도 저절로 이어지지 않고, "
+           "재생 버튼을 누르면 보던 자리부터 재생합니다."),
+        N_("프로그램을 켤 때 자동으로 연결하지 않게 하려면 {options} → {auto}을 끄세요."))),
+    (N_("송출 방식"), (
+        N_("파일을 열면 TV가 재생할 수 있는지 보고 방식을 자동으로 고릅니다. 고른 방식은 파일 이름 아래에 보입니다."),
+        N_("{direct}: TV가 바로 재생할 수 있는 mp4입니다. 화질과 소리가 원본 그대로입니다."),
+        N_("{remux}: 영상은 그대로 두고 담는 형식을 TV에 맞게 바꿉니다. TV가 재생할 수 있는 영상이 든 mkv, 음성이 Dolby나 DTS인 "
+           "mp4, 첫 번째가 아닌 음성을 고른 mp4가 여기에 해당합니다. 화질은 그대로이고, 음성은 필요할 때만 바꿉니다."),
+        N_("{transcode}: 10비트 H.264나 XviD처럼 TV가 재생하지 못하는 영상을 다시 압축합니다. PC 자원을 많이 쓰고 화질이 조금 "
+           "낮아집니다. FHD보다 크고 초당 31장이 넘는 영상은 초당 장면 수를 절반으로 줄입니다."))),
+    (N_("음성과 자막"), (
+        N_("{audio} 목록에서 다른 음성을 고르면 보던 자리에서 다시 불러오느라 잠깐 끊깁니다. "
+           "TV에 그대로 보낼 수 없는 음성은 스테레오 AAC로 바꿉니다."),
+        N_("{sub} 목록에는 영상 안의 자막과, 같은 폴더에 영상과 같은 이름으로 둔 자막 파일이 나옵니다. "
+           "영화.ko.srt처럼 이름에 언어를 적어 두면 언어를 알아봅니다."),
+        N_("화면 언어와 같은 언어의 자막이 있으면 자동으로 켜집니다. 없으면 첫 번째 자막 파일을 켜고, 자막 파일도 없으면 "
+           "끈 채로 재생합니다. 자막을 끄려면 {off}를 고르세요."),
+        N_("{size}를 바꾸면 TV에 바로 보이고, 다음에 켤 때도 그대로입니다."),
+        N_("{sync}의 − 버튼은 자막을 빨리, + 버튼은 늦게 나오게 합니다. 한 번에 0.5초, Shift를 누른 채 클릭하면 0.1초씩 바뀝니다. "
+           "마지막으로 누르고 1.5초 뒤에 영상을 다시 불러오느라 잠깐 끊깁니다. 파일을 다시 열면 0으로 돌아갑니다."))),
+    (N_("그림 자막"), (
+        N_("블루레이의 PGS, DVD의 VobSub, sup·idx 파일은 글자가 아니라 그림으로 된 자막입니다. 이런 자막을 고르거나 자동으로 선택되면 글자로 바꿔 보냅니다. "
+           "idx 파일은 같은 이름의 sub 파일이 옆에 있어야 합니다."),
+        N_("변환은 재생하는 동안 뒤에서 하고, 영화 한 편에 보통 1~2분 걸립니다. 목록에 진행률이 보이고, 끝나면 영상을 다시 불러와 "
+           "자막을 켭니다. 변환 중에 다른 자막을 고르면 변환을 멈춥니다."),
+        N_("글자가 가끔 틀리거나 말줄임표가 빠질 수 있습니다. 같은 내용의 글자 자막이 있으면 그것을 고르는 편이 정확합니다."),
+        N_("영어, 한국어, 중국어, 일본어, 러시아어와 스페인어, 프랑스어, 독일어 같은 여러 유럽 언어를 읽을 수 있습니다. "
+           "아랍어, 태국어, 힌디어 등은 읽지 못해 \"{nolang}\"이 붙고 고를 수 없습니다."),
+        N_("영상 안의 DVB 자막에는 \"{unsupported}\"이 붙고 고를 수 없습니다. macOS 14와 Intel Mac에서는 그림 자막이 모두 그렇습니다."))),
+    (N_("문제가 생겼을 때"), (
+        N_("기기를 찾지 못하면 TV가 켜져 있는지, PC와 TV가 같은 공유기에 연결돼 있는지 확인하세요."),
+        N_("기기는 연결되는데 영상이 나오지 않으면 방화벽이 막았을 수 있습니다. TV는 PC의 8765 포트로 영상을 받으므로, "
+           "개인 네트워크에서 CastPlayer를 허용하세요."),
+        N_("큰 파일을 불러오는 데 오래 걸리면 {cancel}를 눌러 멈출 수 있습니다."),
+        N_("문제를 알릴 때는 {options} → {log}을 켜고 같은 문제를 다시 일으킨 뒤, {open_logs}로 로그 파일을 복사해 두세요. "
+           "{log}이 켜진 채 프로그램을 다시 켜면 이전 로그는 지워집니다."),
+        N_("로그에는 TV와 PC의 IP 주소, TV 이름, 파일 이름과 경로가 들어 있을 수 있습니다. 올리기 전에 그 부분을 가리세요."))),
 )
-SUB_EXTS = ("srt", "smi", "ass", "ssa", "vtt")
 
 
 def _p(*lines: str) -> str:
@@ -95,13 +155,19 @@ class HelpWindow(QDialog):
 
     def _pages(self) -> list[tuple[str, str]]:
         """모든 주제의 (제목, HTML)."""
-        modes = "".join(_p(f"<b>{tr(name)}</b>", *(tr(line) for line in lines)) for name, lines in MODES)
+        names = {k: f"<b>{html.escape(tr(v))}</b>" for k, v in NAMES.items()}
+        pages = [(tr(title), "".join(_p(tr(text, **names)) for text in texts)) for title, texts in TOPICS]
+        doc, install = README[language()]
+        pages[-1] = (pages[-1][0], pages[-1][1] + _p(
+            f'<a href="{REPO}/blob/main/{doc}#{install}">{tr("설치와 방화벽 안내 (README)")}</a>',
+            f'<a href="{REPO}/issues">{tr("문제 알리기 (GitHub Issues)")}</a>'))
+        text_subs = ", ".join(e.lstrip(".") for e in SUB_EXTS)
         formats = (_p(f"<b>{tr('영상')}</b>", ", ".join(e.lstrip(".") for e in self._video_exts))
-                   + _p(f"<b>{tr('자막')}</b>", ", ".join((*SUB_EXTS, tr("내장 텍스트 자막"))),
+                   + _p(f"<b>{tr('자막')}</b>", f"{text_subs}, {tr('내장 텍스트 자막')}",
                         f"sup, idx, PGS, VobSub: {tr('그림 자막은 글자로 바꿔 보냄')}", tr("영상 안의 DVB는 안 됨"))
-                   + _p(f"<b>{tr('음성')}</b>", f"AAC: {tr('그대로')}",
-                        f"Dolby, DTS, FLAC, Opus {tr('등은 스테레오로 바꿈')}"))
+                   + _p(f"<b>{tr('음성')}</b>", f"AAC: {tr('대부분 그대로')}",
+                        f"Dolby, DTS, FLAC, Opus, MP3 {tr('등은 스테레오로 바꿈 (그대로 보내는 mp4의 MP3는 제외)')}"))
         keys = "<table cellpadding='2'>" + "".join(
             f"<tr><td><b>{html.escape(k)}</b>&nbsp;&nbsp;&nbsp;</td><td>{html.escape(t)}</td></tr>"
             for k, t in self._shortcuts()) + "</table>"
-        return [(tr("송출 방식"), modes), (tr("지원 형식"), formats), (tr("단축키"), keys)]
+        return [*pages, (tr("지원 형식"), formats), (tr("단축키"), keys)]

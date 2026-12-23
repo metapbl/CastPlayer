@@ -2560,6 +2560,8 @@ def _help_cases(check: Callable[[str, bool, str], None]) -> None:
     """도움말 창 F9-20·F9-23·F9-24 (D168, D172)."""
     from PySide6.QtGui import QKeySequence
     from PySide6.QtWidgets import QDialog
+    from urllib.parse import unquote
+    from core.i18n import LANGUAGES
     from ui.help import HelpWindow
     w, *_ = _gui()
 
@@ -2596,6 +2598,26 @@ def _help_cases(check: Callable[[str, bool, str], None]) -> None:
           and all(s in exts for s in ("sup", "idx", "PGS", "VobSub", "영상 안의 DVB는 안 됨"))
           and all(k in keys for k in (*want, "Space", "←", "Shift+클릭")), f"{exts!r}, {keys!r}")
 
+    bad = []
+    screen_h = d.screen().availableGeometry().height()
+    for code in LANGUAGES:
+        w._set_language(code)                           # pylint: disable=protected-access
+        texts = _help_pages(d)
+        body = " ".join(texts.values())
+        a = w.acts                                      # 이름은 사전이 아니라 화면에서 읽음
+        shown = [x.text() for x in (a.open_file, a.rescan, a.add_ip, a.disconnect, a.auto_connect, a.log_file, a.open_logs,
+                                    w.btn_connect, w.btn_cancel)] + [x.text() for x in w.menuBar().actions()[:2]]
+        d.topics.setCurrentRow(5)
+        links = re.findall(r'href="([^"]+)"', d.browser.toHtml())
+        doc, anchor = unquote(links[0]).rsplit("/", 1)[1].split("#")
+        heads = [x[3:].strip().lower() for x in (app_dir() / doc).read_text(encoding="utf-8").splitlines() if x.startswith("## ")]
+        why = [n for n in shown if n not in body] + [t for t, x in texts.items() if not x.strip()]
+        if len(texts) != 8 or why or "{" in body or anchor not in heads or d.height() > screen_h or (
+                code != "ko" and _HANGUL.search(body)):
+            bad.append((code, len(texts), why, anchor, d.height()))
+    check("F9-23 6개 언어의 도움말: 주제 8개, 한글 안 남음, 글 속 이름이 메뉴·버튼 글자와 같음, README 설치 절 링크, 화면 높이 안 (D168)",
+          not bad, f"{bad}")
+    w._set_language("ko")                               # pylint: disable=protected-access
     d.topics.setCurrentRow(1)
     before = (d.topics.count(), d.browser.toHtml())
     w._set_language("en")                               # pylint: disable=protected-access

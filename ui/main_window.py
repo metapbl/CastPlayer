@@ -605,6 +605,7 @@ class MainWindow(QMainWindow):
                 (key("M"), tr("음소거 전환")), (key("S"), tr("정지 (TV 플레이어 종료)")),
                 (key(a.open_file.shortcut()), tr("파일 열기")), (key(a.rescan.shortcut()), tr("기기 다시 찾기")),
                 (key(a.help.shortcut()), tr("도움말")), (key(a.quit.shortcut()), tr("프로그램 종료")),
+                (key("Esc"), tr("불러오기·음성 변경 취소")),
                 (tr("Shift+클릭"), tr("자막 싱크 버튼을 0.1초 단위로"))]
 
     # ================= 상태 반영 =================

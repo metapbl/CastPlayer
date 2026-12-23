@@ -670,6 +670,8 @@ class MainWindow(QMainWindow):
         ok = bool(data) and pm.loadFromData(data)
         self.thumb_label.set_pixmap(pm if ok else None)
         self.thumb_label.setVisible(ok)          # 없으면 옆 칸도 비우지 않고 글자가 왼쪽부터
+        self.file_page.box.activate()            # 바뀐 글자 너비로 파일 이름을 다시 줄임
+        self._elide_title()
 
     def _on_thumb(self, video: str, data: bytes) -> None:
         info = self.ctrl.info

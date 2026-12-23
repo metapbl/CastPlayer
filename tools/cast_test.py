@@ -2511,7 +2511,16 @@ def _thumb_cases(check: Callable[[str, bool, str], None]) -> None:
               img.width() == 320 and abs(ratio - 320 / 120) <= 0.05, f"{img.width()}×{img.height()}")
 
         w, *_ = _gui()
+        w._set_title("Selftest.Long.File.Name." * 8 + "mkv")   # pylint: disable=protected-access
+        w._update_ui()                                      # pylint: disable=protected-access
+        QApplication.processEvents()
         w._show_thumb((t / "cover.png").read_bytes())       # pylint: disable=protected-access
+        QTest.qWait(20)
+        lb = w.file_label
+        text_w = lb.fontMetrics().horizontalAdvance(lb.text())
+        check("F9-12 썸네일이 늦게 나타나 자리가 좁아져도 긴 파일 이름 끝이 잘리지 않음",
+              w.thumb_label.isVisible() and text_w <= lb.width() and lb.text().endswith("mkv"),
+              f"글자 {text_w}, 자리 {lb.width()}, 썸네일 {w.thumb_label.isVisible()}")
         w._set_title("selftest.mkv")                        # pylint: disable=protected-access
         w._update_ui()                                      # pylint: disable=protected-access
         page, th_w = w.file_page, w.thumb_label

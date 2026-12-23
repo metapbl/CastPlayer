@@ -43,7 +43,7 @@ Test seam: 화면 없는 Qt로 띄운 `MainWindow`(가짜 TV)의 메뉴·F1과 �
 - [x] 6. 1.5.0 준비 — `ui/dialogs.py > APP_VERSION`, `THIRD_PARTY_NOTICES.md` (after: 5)
   - 버전 1.5.0, pip-audit(D167의 1건 말고 0건, Pillow의 고친 버전이 있으면 올릴지 물음), 빌드(실행 전 확인), zip
   - Check: 빌드 오류 없음, 모델 3개, 시험 흔적 없음, 시험 exe가 PGS·VobSub를 읽음, 저장소와 exe의 개인 정보 점검(D054) 0건, zip 크기 기록
-  - 결과: 빌드 오류 없음, 모델 3개, 시험 흔적 없음, 같은 spec의 시험 exe가 PGS·VobSub 글자를 읽음, 개인 정보 0건, 폴더 353MB·zip 160.4MB. pip-audit는 D167의 1건뿐(고친 버전 없음). MP3 음성을 HLS로 보낼 때의 표시를 "AAC 2ch로 변환"으로 고침
+  - 결과: 빌드 오류 없음, 모델 3개, 시험 흔적 없음, 같은 spec의 시험 exe가 PGS·VobSub 글자를 읽음, 개인 정보 0건, 폴더 353MB·zip 160.4MB. 실기기 시험 중 사용자 의견으로 지원 형식 표·용어 통일(D176) 뒤 다시 빌드함. pip-audit는 D167의 1건뿐(고친 버전 없음). MP3 음성을 HLS로 보낼 때의 표시를 "AAC 2ch로 변환"으로 고침
 - [ ] 7. Acceptance — PRD F9-20·23·24·25, F11-1~5 (after: 6)
   - Check: 전체 시험 `.venv\Scripts\python -m tools.cast_test --selftest --log` 통과·25초 이내
   - Spec review: 문맥 없는 subagent에게 이 계획 파일, PRD F9·F11 절, `git diff {계획 시작 커밋}..`을 주고 빠진 것·요청 없이 더한 것·잘못 구현한 것을 받음. 실기기 시험 전에 함. 고친 것이 있으면 6번의 빌드를 다시 함

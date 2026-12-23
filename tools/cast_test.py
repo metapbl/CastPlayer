@@ -1598,6 +1598,16 @@ def _plan_style_cases(check: Callable[[str, bool, str], None]) -> None:
            aac_copy("LC", 96000, 2), aac_copy("LC", 48000, 8))
     check("AAC 복사 조건: HE-AAC·48kHz 초과·6채널 초과는 음성 변환",
           got == (True, True, True, False, False, False, False), f"{got}")
+
+    def mp3_text(name: str, fmt: str, codec: str) -> str:
+        a = AudioStream(1, 0, "mp3", 2, "", "", True, "", 48000)
+        h = VideoStream(0, codec, "High", 41, 1920, 1080, "yuv420p", Fraction(24), "avc1")
+        i = MediaInfo(Path(name), fmt, 600.0, h, (a,), ())
+        return mw_mod._plan_text(planner_mod.make_plan(i), i).split(" | ")[2]   # pylint: disable=protected-access
+    texts = [mp3_text("m.mp4", "mov,mp4,m4a", "h264"), mp3_text("m.mkv", "matroska,webm", "h264"),
+             mp3_text("m.avi", "avi", "mpeg4")]
+    check("MP3 음성 표시: mp4 그대로 보낼 때만 '음성 그대로', HLS는 AAC로 변환",
+          texts == ["음성 그대로", "음성 AAC 2ch로 변환", "음성 AAC 2ch로 변환"], f"{texts}")
     st = text_style(5.0)
     want = {"backgroundColor": "#FFFFFF00", "foregroundColor": "#FFFFFFFF",
             "edgeType": "OUTLINE", "edgeColor": "#000000FF"}

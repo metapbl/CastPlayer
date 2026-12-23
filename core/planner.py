@@ -91,6 +91,7 @@ def make_plan(info: MediaInfo, audio_order: int | None = None) -> Plan:
         raise PlanError(tr("영상 트랙이 없습니다."))
     audio = pick_audio(info, audio_order)
     audio_copy = audio is None or _audio_copy_ok(audio)
+    hls_copy = audio_copy and (audio is None or audio.codec == "aac")   # HLS로는 MP3도 AAC로 바꿔 보냄
     reasons: list[tuple[str, dict]] = []
 
     ok, why = _video_ok(v)
@@ -100,7 +101,7 @@ def make_plan(info: MediaInfo, audio_order: int | None = None) -> Plan:
         if v.width * v.height > FULLHD_PIXELS and v.fps > 31:
             fps_cap = v.fps / 2
             reasons.append((N_("4K H.264 한계로 {fps}fps"), {"fps": f"{float(fps_cap):.2f}"}))
-        return Plan(Mode.TRANSCODE, False, audio, audio_copy, fps_cap, tuple(reasons))
+        return Plan(Mode.TRANSCODE, False, audio, hls_copy, fps_cap, tuple(reasons))
 
     is_mp4 = ("mp4" in info.format_name.split(",")
               and info.path.suffix.lower() in (".mp4", ".m4v"))
@@ -115,5 +116,6 @@ def make_plan(info: MediaInfo, audio_order: int | None = None) -> Plan:
     if audio is not None and audio.order != 0:
         reasons.append((N_("기본 외 음성 트랙 선택"), {}))
 
-    mode = Mode.REMUX if reasons else Mode.DIRECT
-    return Plan(mode, True, audio, audio_copy, None, tuple(reasons))
+    if reasons:
+        return Plan(Mode.REMUX, True, audio, hls_copy, None, tuple(reasons))
+    return Plan(Mode.DIRECT, True, audio, audio_copy, None, ())

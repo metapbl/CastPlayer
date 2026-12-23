@@ -1,7 +1,7 @@
 <!-- metarche -->
 # CastPlayer
 
-Windows PC의 로컬 동영상을 Chromecast with Google TV로 보내는 PySide6 GUI(macOS는 소스 실행만, D169). PC는 제어만, 재생은 TV. 상세는 docs/PRD.md
+Windows PC의 로컬 동영상을 Chromecast with Google TV로 보내는 PySide6 GUI(macOS는 자기 Mac에서 빌드한 앱 또는 소스 실행, D177). PC는 제어만, 재생은 TV. 상세는 docs/PRD.md
 
 ## 구조
 - `main.py` — GUI 진입점 (로그 설정, ffmpeg 확인, 객체 조립)
@@ -17,6 +17,7 @@ Windows PC의 로컬 동영상을 Chromecast with Google TV로 보내는 PySide6
 - 작업 끝 자동 검사: `.metarche/hooks/finish.ps1`이 실행 (`.venv\Scripts\python -m tools.cast_test --selftest`, D078)
 - 콘솔 시험: `.venv\Scripts\python -m tools.cast_test "<파일>" -v --log` (TV 송출 → 실행 전 확인)
 - macOS 확인 (GitHub 실행기, push 뒤 손으로 시작, D171): `gh workflow run macos.yml -f runner=macos-26` (Intel은 `macos-15-intel`), 캡처는 결과물에 첨부
+- macOS 앱 빌드 (Mac에서, D177): `bash tools/build_macos.sh`. 결과는 응용 프로그램 폴더, 설정·로그는 `~/Library/Application Support/CastPlayer`
 - 빌드 (실행 전 확인): `.venv\Scripts\pyinstaller.exe --noconfirm CastPlayer.spec` → `Compress-Archive dist\CastPlayer dist\CastPlayer-<버전>-win64.zip`. zip 전에 `.venv\Scripts\pip-audit -r requirements.lock.txt --no-deps`를 돌리고(D072, D153), `dist\CastPlayer`의 시험 흔적(`bin`·`logs`·`cache`·`config.json`)이 없어야 한다 (D014·D043·D067)
 
 ## 이 프로젝트의 규칙

@@ -18,6 +18,7 @@ import logging
 import queue
 import os
 import re
+import shutil
 import string       # 자가검사: 번역 {이름} 비교 (F10-4)
 import subprocess   # 명령줄 기록용 list2cmdline
 import sys
@@ -2667,6 +2668,24 @@ def _macos_cases(check: Callable[[str, bool, str], None]) -> None:
     pal.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.WindowText, QColor(0, 0, 0, 64))
     faint = theme.derive(pal, False)["faint"]
     check("F11 macOS가 반투명으로 주는 꺼진 글자색은 바탕에 섞어 회색으로", faint == "#bfbfbf", faint)
+    saved_sys = paths_mod.sys
+    with tempfile.TemporaryDirectory() as tmp:
+        exe = Path(tmp) / "CastPlayer.app" / "Contents" / "MacOS" / "CastPlayer"
+        asked: list[str] = []
+        home, which = Path.home, shutil.which
+        paths_mod.sys = SimpleNamespace(platform="darwin", frozen=True, executable=str(exe))   # pyright: ignore[reportAttributeAccessIssue]
+        Path.home = classmethod(lambda _c: Path(tmp))   # type: ignore[assignment]
+        shutil.which = lambda _n, path="", **_k: asked.append(path)   # type: ignore[assignment]
+        try:
+            data = paths_mod.app_dir()
+            made = data.is_dir()
+            paths_mod.ffmpeg_path()
+        finally:
+            paths_mod.sys = saved_sys
+            Path.home, shutil.which = home, which       # type: ignore[assignment]
+        check("F11-6 Mac 앱은 설정·로그를 앱 밖(Application Support)에 두고, ffmpeg를 Homebrew 폴더에서도 찾음 (D177)",
+              made and data == Path(tmp) / "Library" / "Application Support" / "CastPlayer"
+              and asked[0].endswith(":/opt/homebrew/bin:/usr/local/bin"), f"{data.name}, {asked[0][-34:]}")
     from PySide6.QtWidgets import QPushButton
     from ui import macos as mac_mod
     runs, titles = [], []

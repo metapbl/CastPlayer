@@ -17,7 +17,7 @@
   <a href="#requirements"><img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-0078D4?style=flat-square"></a>
 </p>
 
-<p align="center">A lightweight app for Windows (and macOS, run from source) that casts local videos to Chromecast with Google TV. The PC is the remote; the TV plays.</p>
+<p align="center">A lightweight app for Windows (and macOS, built on your own Mac) that casts local videos to Chromecast with Google TV. The PC is the remote; the TV plays.</p>
 
 ## Features
 
@@ -38,7 +38,7 @@ Sample thumbnail: Johannes Vermeer, Girl with a Pearl Earring (c. 1665), public 
 ## Requirements
 
 - Windows 11 (Windows 10 may work but is not tested)
-- macOS 14 or later, run from source. Converting image subtitles needs macOS 15 or later on Apple Silicon
+- macOS 14 or later, as an app you build with one command or from source. Converting image subtitles needs macOS 15 or later on Apple Silicon
 - A Chromecast with Google TV on the same network (subnet)
 - ffmpeg and ffprobe (see [Installation](#installation); they are not included)
 
@@ -76,6 +76,16 @@ python -m venv .venv
 Add `-v` to write a detailed (DEBUG) log for that run only.
 
 #### macOS
+
+To get CastPlayer as an app, paste this line into Terminal. It builds `CastPlayer.app` on your own Mac, puts it in Applications and opens it. It also installs Python 3.13 and ffmpeg if they are missing, and may ask for your Mac password.
+
+```
+curl -fsSL https://raw.githubusercontent.com/metapbl/CastPlayer/main/tools/build_macos.sh | bash
+```
+
+On a Mac with Apple Silicon, install [Homebrew](https://brew.sh/) first unless ffmpeg is already installed. To update CastPlayer, quit it and run the same line again; your settings are kept. The built app is not signed by Apple, so use it only on the Mac that built it.
+
+To run from source instead:
 
 1. Install Python 3.13 and ffmpeg. On a Mac with Apple Silicon, use [Homebrew](https://brew.sh/):
 
@@ -156,6 +166,8 @@ Audio is sent as is when it is AAC; anything else is converted to 2-channel AAC.
 ## Files
 
 These are created next to the executable (or the source folder):
+
+The app built on macOS keeps them in `~/Library/Application Support/CastPlayer/`.
 
 - `config.json` — last device, volume, subtitle size, language and other settings (change the port with `server_port`)
 - `logs\castplayer.log` — log. Off by default; turn it on with **Options → Logging**. It starts fresh on every run (1 MB each, up to 4 files). Running from a terminal with `-v` writes a detailed (DEBUG) log for that run only

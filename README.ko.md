@@ -19,7 +19,7 @@
   <a href="#요구-사항"><img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-0078D4?style=flat-square"></a>
 </p>
 
-<p align="center">Windows PC의 로컬 동영상을 Chromecast with Google TV로 보내는 가벼운 프로그램. macOS에서는 소스로 실행합니다. PC는 리모컨, 재생은 TV가 합니다.</p>
+<p align="center">Windows PC의 로컬 동영상을 Chromecast with Google TV로 보내는 가벼운 프로그램. macOS에서는 자기 Mac에서 빌드해 씁니다. PC는 리모컨, 재생은 TV가 합니다.</p>
 
 ## 기능
 
@@ -40,7 +40,7 @@
 ## 요구 사항
 
 - Windows 11 (Windows 10은 동작할 수 있으나 시험하지 않았습니다)
-- macOS는 14 이상, 소스에서 실행. 그림 자막 변환은 macOS 15 이상의 Apple Silicon Mac에서만 됩니다
+- macOS는 14 이상. 한 줄 명령으로 앱을 빌드하거나 소스에서 실행. 그림 자막 변환은 macOS 15 이상의 Apple Silicon Mac에서만 됩니다
 - 같은 네트워크(서브넷)에 있는 Chromecast with Google TV
 - ffmpeg·ffprobe ([설치](#설치) 참고. 이 프로그램에 들어 있지 않습니다)
 
@@ -78,6 +78,16 @@ python -m venv .venv
 `-v`를 붙이면 이번 실행만 자세한 로그(DEBUG)를 남깁니다.
 
 #### macOS
+
+앱으로 쓰려면 터미널에 다음 한 줄을 붙여넣으세요. 자기 Mac에서 `CastPlayer.app`을 빌드해 응용 프로그램 폴더에 넣고 실행합니다. Python 3.13과 ffmpeg가 없으면 함께 설치하며, Mac 암호를 물을 수 있습니다.
+
+```
+curl -fsSL https://raw.githubusercontent.com/metapbl/CastPlayer/main/tools/build_macos.sh | bash
+```
+
+Apple Silicon Mac에 ffmpeg가 없으면 [Homebrew](https://brew.sh/)를 먼저 설치하세요. 새 버전으로 바꿀 때는 CastPlayer를 끄고 같은 줄을 다시 실행합니다. 설정은 그대로 남습니다. 빌드한 앱에는 Apple 서명이 없으니 빌드한 Mac에서만 쓰세요.
+
+소스에서 바로 실행하려면:
 
 1. Python 3.13과 ffmpeg를 설치합니다. Apple Silicon Mac은 [Homebrew](https://brew.sh/)로 설치합니다.
 
@@ -158,6 +168,8 @@ Mac에서는 Ctrl 대신 ⌘를 씁니다. F1이나 F5를 눌렀을 때 화면 �
 ## 파일 위치
 
 실행 파일(또는 소스 폴더) 옆에 다음이 생깁니다.
+
+macOS에서 빌드한 앱은 `~/Library/Application Support/CastPlayer/`에 둡니다.
 
 - `config.json` — 마지막 기기, 볼륨, 자막 크기, 언어 등 설정 (`server_port`로 포트 변경 가능)
 - `logs\castplayer.log` — 로그. 기본은 남기지 않고, **옵션 → 로그 기록**을 켜면 남깁니다. 실행할 때마다 새로 씁니다 (1MB씩 최대 4개). 터미널에서 `-v`를 붙여 실행하면 이번 실행만 자세한(DEBUG) 로그를 남깁니다

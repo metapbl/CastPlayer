@@ -19,7 +19,7 @@
   <a href="#系统要求"><img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-0078D4?style=flat-square"></a>
 </p>
 
-<p align="center">一款轻量的 Windows 应用（在 macOS 上可从源码运行），把本地视频投放到 Chromecast with Google TV。PC 只当遥控器，由电视播放。</p>
+<p align="center">一款轻量的 Windows 应用（在 macOS 上可自行构建），把本地视频投放到 Chromecast with Google TV。PC 只当遥控器，由电视播放。</p>
 
 ## 功能
 
@@ -40,7 +40,7 @@
 ## 系统要求
 
 - Windows 11（Windows 10 可能可用，但未经测试）
-- macOS 14 或更高版本，从源码运行。转换图像字幕需要搭载 Apple Silicon 的 Mac 和 macOS 15 或更高版本
+- macOS 14 或更高版本，用一行命令构建应用，或从源码运行。转换图像字幕需要搭载 Apple Silicon 的 Mac 和 macOS 15 或更高版本
 - 同一网络（子网）中的 Chromecast with Google TV
 - ffmpeg 和 ffprobe（见[安装](#安装)；本程序不附带）
 
@@ -78,6 +78,16 @@ python -m venv .venv
 加上 `-v` 时，仅本次运行写入详细（DEBUG）日志。
 
 #### macOS
+
+要作为应用使用，请把下面这一行粘贴到终端。它会在你自己的 Mac 上构建 `CastPlayer.app`，放入“应用程序”文件夹并打开。如果缺少 Python 3.13 和 ffmpeg，也会一并安装，可能会要求输入 Mac 密码。
+
+```
+curl -fsSL https://raw.githubusercontent.com/metapbl/CastPlayer/main/tools/build_macos.sh | bash
+```
+
+在 Apple Silicon Mac 上，如果尚未安装 ffmpeg，请先安装 [Homebrew](https://brew.sh/)。更新时，退出 CastPlayer 并再次运行同一行命令，设置会保留。构建的应用没有 Apple 签名，请只在构建它的 Mac 上使用。
+
+如果要直接从源码运行：
 
 1. 安装 Python 3.13 和 ffmpeg。Apple Silicon Mac 使用 [Homebrew](https://brew.sh/)：
 
@@ -158,6 +168,8 @@ python -m venv .venv
 ## 文件位置
 
 以下文件会创建在可执行文件（或源码文件夹）旁边：
+
+在 macOS 上构建的应用把它们保存在 `~/Library/Application Support/CastPlayer/`。
 
 - `config.json` — 上次的设备、音量、字幕大小、语言等设置（可用 `server_port` 更改端口）
 - `logs\castplayer.log` — 日志。默认不记录，在 **选项 → 记录日志** 中开启。每次运行重新写入（每个 1 MB，最多 4 个）。在终端中加 `-v` 运行时，仅本次运行写入详细（DEBUG）日志

@@ -16,7 +16,7 @@ permissions:
 jobs:
   check:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       PYTHONUTF8: "1"
     steps:
@@ -56,6 +56,41 @@ jobs:
       - name: Capture the windows on the real platform
         if: always()
         run: .venv/bin/python -m tools.cast_test --capture macos-capture
+
+      # README의 한 줄과 같은 길: 빈 폴더에서 main을 받아 빌드. 실행기에 깔린 python은 PATH에서 뺀다 (D177)
+      - name: Build the app with the one-line script
+        if: always()
+        run: |
+          mkdir -p macos-capture
+          cd "$RUNNER_TEMP"
+          PATH=/usr/bin:/bin:/usr/sbin:/sbin bash < "$GITHUB_WORKSPACE/tools/build_macos.sh"
+          sleep 15
+          pgrep -x CastPlayer
+          screencapture -x "$GITHUB_WORKSPACE/macos-capture/app.png"
+          codesign --verify --deep --strict /Applications/CastPlayer.app
+          osascript -e 'quit app "CastPlayer"'
+          sleep 5
+          ! pgrep -x CastPlayer
+          ls "$HOME/Library/Application Support/CastPlayer"
+          test -f "$HOME/Library/Application Support/CastPlayer/config.json"
+
+      - name: Image subtitles inside a built app
+        if: always() && inputs.runner != 'macos-15-intel'
+        run: |
+          .venv/bin/pip install -q pyinstaller==6.22.3
+          cat > probe_make.py <<'EOF'
+          from pathlib import Path
+          from PySide6.QtGui import QGuiApplication
+          app = QGuiApplication([])
+          from tools.cast_test import _text_rows, _write_sup
+          _write_sup(Path("probe.sup"), [(500, 1800, _text_rows("Hello there"))])
+          EOF
+          .venv/bin/python probe_make.py
+          printf 'import sys\nfrom pathlib import Path\nfrom core import ocr\nimport main\nprint([c.text for c in ocr.convert(Path(sys.argv[1]), "en")])\n' > probe_main.py
+          sed -e "s/'main.py'/'probe_main.py'/" CastPlayer.spec > probe.spec
+          .venv/bin/pyinstaller --noconfirm --log-level WARN --distpath probe-dist probe.spec
+          probe-dist/CastPlayer.app/Contents/MacOS/CastPlayer probe.sup | tee probe.txt
+          grep "Hello there" probe.txt
 
       - name: Upload captures
         if: always()

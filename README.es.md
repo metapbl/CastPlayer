@@ -19,7 +19,7 @@
   <a href="#requisitos"><img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-0078D4?style=flat-square"></a>
 </p>
 
-<p align="center">Una aplicación ligera para Windows (y para macOS, desde el código fuente) que envía vídeos locales a Chromecast with Google TV. El PC es el mando; el televisor reproduce.</p>
+<p align="center">Una aplicación ligera para Windows (y para macOS, compilada en tu propio Mac) que envía vídeos locales a Chromecast with Google TV. El PC es el mando; el televisor reproduce.</p>
 
 ## Funciones
 
@@ -40,7 +40,7 @@ Miniatura de ejemplo: Johannes Vermeer, Girl with a Pearl Earring (c. 1665), pub
 ## Requisitos
 
 - Windows 11 (Windows 10 puede funcionar, pero no se ha probado)
-- macOS 14 o posterior, desde el código fuente. Para convertir subtítulos de imagen se necesita macOS 15 o posterior en un Mac con Apple Silicon
+- macOS 14 o posterior, como aplicación que compilas con una sola línea o desde el código fuente. Para convertir subtítulos de imagen se necesita macOS 15 o posterior en un Mac con Apple Silicon
 - Un Chromecast with Google TV en la misma red (subred)
 - ffmpeg y ffprobe (ver [Instalación](#instalación); no se incluyen)
 
@@ -78,6 +78,16 @@ python -m venv .venv
 Añade `-v` para escribir un registro detallado (DEBUG) solo en esa ejecución.
 
 #### macOS
+
+Para usar CastPlayer como aplicación, pega esta línea en Terminal. Compila `CastPlayer.app` en tu propio Mac, la coloca en Aplicaciones y la abre. También instala Python 3.13 y ffmpeg si faltan, y puede pedir la contraseña del Mac.
+
+```
+curl -fsSL https://raw.githubusercontent.com/metapbl/CastPlayer/main/tools/build_macos.sh | bash
+```
+
+En un Mac con Apple Silicon, instala antes [Homebrew](https://brew.sh/) si no tienes ffmpeg. Para actualizar CastPlayer, ciérralo y ejecuta de nuevo la misma línea; los ajustes se conservan. La aplicación compilada no está firmada por Apple, así que úsala solo en el Mac que la compiló.
+
+Para ejecutarla desde el código fuente:
 
 1. Instala Python 3.13 y ffmpeg. En un Mac con Apple Silicon, usa [Homebrew](https://brew.sh/):
 
@@ -158,6 +168,8 @@ El audio se envía tal cual si es AAC; cualquier otro se convierte a AAC de 2 ca
 ## Archivos
 
 Se crean junto al ejecutable (o a la carpeta del código fuente):
+
+La aplicación compilada en macOS los guarda en `~/Library/Application Support/CastPlayer/`.
 
 - `config.json` — último dispositivo, volumen, tamaño de subtítulos, idioma y otros ajustes (el puerto se cambia con `server_port`)
 - `logs\castplayer.log` — registro. Desactivado por defecto; actívalo con **Opciones → Registro**. Se escribe de nuevo en cada ejecución (1 MB cada uno, hasta 4 archivos). Al ejecutar desde una terminal con `-v` se escribe un registro detallado (DEBUG) solo en esa ejecución

@@ -459,13 +459,13 @@ STRINGS: dict[str, str] = {
         'Instalación y cortafuegos (README)',
     '문제 알리기 (GitHub Issues)':
         'Informar de un problema (GitHub Issues)',
-    '대부분 그대로':
+    '대부분 바꾸지 않고 보냄':
         'Casi siempre se mantiene',
     '불러오기·음성 변경 취소':
         'Cancelar la carga o el cambio de audio',
     '가장 흔한 형식. H.264나 HEVC 영상이면 대부분 {direct}':
         'El formato más común. Vídeo H.264 o HEVC: normalmente {direct}',
-    '영화에 많이 쓰는 형식. H.264나 HEVC 영상이면 {remux}, 화질은 그대로':
+    '영화에 많이 쓰는 형식. H.264나 HEVC 영상이면 화질을 유지하며 {remux}':
         'Habitual en películas. Vídeo H.264 o HEVC: {remux}, sin cambiar la calidad de imagen',
     '아이폰이나 카메라로 찍은 영상. mkv와 같음':
         'Vídeo grabado con un iPhone o una cámara. Igual que mkv',
@@ -483,7 +483,7 @@ STRINGS: dict[str, str] = {
         'Las imágenes se convierten a texto',
     '영상 안의 DVB':
         'DVB dentro del vídeo',
-    'mp4를 그대로 보낼 때만 그대로, 나머지는 스테레오로 바꿈':
+    'mp4를 그대로 보낼 때만 바꾸지 않고, 나머지는 스테레오로 바꿈':
         'Se mantiene solo si el mp4 se envía directamente; si no, se convierte a estéreo',
     'Dolby, DTS, FLAC, Opus 등':
         'Dolby, DTS, FLAC, Opus, etc.',

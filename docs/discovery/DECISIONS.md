@@ -179,6 +179,7 @@
 | D170 | 2026-12-23 | PRD 변경 | macOS 14 이상. 그림 자막은 macOS 15 이상 + Apple Silicon에서만, 나머지 Mac은 "지원 안 함". 근거: 고정 버전의 macOS 배포 하한 — PySide6 6.12.0은 14, opencv-python-headless 5.1.0.95는 15, onnxruntime 1.32.0은 arm64만 (PyPI에서 확인) | [U] | Q136 | 옛 버전으로 낮춤 | 확정 |
 | D171 | 2026-12-23 | PRD 변경 | macOS 확인: GitHub macOS 실행기에서 자가검사·캡처(그림 자막 포함) + 사용자의 실기기(TV 송출, F1, ⇧⌘/). 시험할 Mac이 없으면 README에 "TV 송출 미확인" | [U] | Q136 | 실행기만 / 실기기만 | 확정 |
 | D172 | 2026-12-23 | PRD 변경 | 세부 기본값: F1은 모든 OS, macOS는 도움말 메뉴를 시스템에 등록해 ⇧⌘/로 펼침(GainDB·AVD 방식, Cmd+?는 시스템이 먼저 받음). 메뉴 "정보" → "도움말". 창은 비모달·하나. 단축키 글자는 앱의 단축키에서 읽음. 한국어만 사용자 검수, AI 번역 안내는 README. macOS 재인코딩은 libx264. 강제 종료 때 ffmpeg가 남는 것은 한계로 둠. Actions는 수동 시작·읽기 권한·비밀값 없음 | [AI] | Q136 | - | PRD 승인 때 확인 |
+| D173 | 2026-12-23 | PRD 변경 | 실기기 확인은 사용자의 Intel Mac(macOS 15)에서 함. 그림 자막 변환은 이 Mac에서 안 되므로 GitHub의 Apple Silicon 실행기로만 확인. 지금 `requirements.txt`는 Intel Mac에서 onnxruntime 1.32.0 설치 파일이 없어 설치 전체가 실패하므로, 그런 Mac에서는 그림 자막 패키지를 건너뛰게 함 [AI]. zeroconf 0.151.5도 Intel Mac용 설치 파일이 없어 소스에서 설치됨(되는지는 실기기에서 확인) | [U] | Q137 | Intel에만 onnxruntime 1.23.2 이하 사용(그림 자막도 되지만 미검증) | PRD 승인 때 확인 |
 
 ## 재논의 금지 규칙
 상태가 '확정'이고 버린 안이 적힌 결정은, 새로운 사실이 없으면 다시 제안하지 않는다.

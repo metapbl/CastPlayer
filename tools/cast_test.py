@@ -1708,7 +1708,7 @@ def _conn_cases(check: Callable[[str, bool, str], None]) -> None:
     _close(w)
 
     saved = mw_mod.AUTO_HOST_FALLBACK_MS
-    mw_mod.AUTO_HOST_FALLBACK_MS = 20          # 8초 + 8초 → 시험에서는 줄임
+    mw_mod.AUTO_HOST_FALLBACK_MS = 200         # 8초 + 8초 → 줄임. 창이 뜨는 시간보다는 길게 (느린 Mac)
     try:
         w, cm, _ctrl, _bridge = _gui(cfg=AppConfig(
             last_device_uuid=str(dev.uuid), last_device_name=dev.name, last_device_host=dev.host))

@@ -21,7 +21,7 @@ APP_VERSION = "1.5.0"
 def ask_ip(parent: QWidget) -> str | None:
     text = ""
     while True:
-        text, ok = QInputDialog.getText(parent, tr("IP로 기기 추가"), tr("크롬캐스트 IP 주소:"),
+        text, ok = QInputDialog.getText(parent, tr("IP로 기기 추가"), tr("기기 IP 주소:"),
                                      QLineEdit.EchoMode.Normal, text)
         if not ok:
             return None

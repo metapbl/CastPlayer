@@ -124,14 +124,14 @@ QPushButton#logBadge:focus { border: 1px solid @accent; padding: 0 8px; }
 def _plan_text(plan: Plan, info: MediaInfo) -> str:
     """송출 방식을 읽기 쉬운 한 줄로. 자세한 이유는 풍선 도움말(plan.summary)."""
     ext = info.path.suffix.lstrip(".").upper() or tr("파일")
-    how = {Mode.DIRECT: tr("{ext} 그대로 보냄", ext=ext),
+    how = {Mode.DIRECT: tr("{ext} 원본 송출", ext=ext),
            Mode.REMUX: tr("{ext} → HLS 변환", ext=ext),
            Mode.TRANSCODE: tr("{ext} → HLS 재인코딩", ext=ext)}[plan.mode]
-    video = tr("영상 그대로") if plan.video_copy else tr("영상 재인코딩")
+    video = tr("영상 원본") if plan.video_copy else tr("영상 재인코딩")
     if plan.fps_cap:
         video += f" {float(plan.fps_cap):.0f}fps"
     audio = (tr("음성 없음") if plan.audio is None
-             else tr("음성 그대로") if plan.audio_copy else tr("음성 AAC 2ch로 변환"))
+             else tr("음성 원본") if plan.audio_copy else tr("음성 AAC 2ch로 변환"))
     return " | ".join((how, video, audio))   # 가운뎃점은 작은 글씨에서 구분이 안 보임
 
 
@@ -522,7 +522,7 @@ class MainWindow(QMainWindow):
         b.reload.connect(self._on_reload)    # 메서드로 연결 → 작업 스레드에서 와도 화면 스레드에서 실행
         b.other_app.connect(self._on_other_app)
         b.finished.connect(lambda: self._on_playback_end(N_("재생 완료")))
-        b.app_closed.connect(lambda: self._on_playback_end(N_("TV에서 플레이어가 종료됨")))
+        b.app_closed.connect(lambda: self._on_playback_end(N_("TV에서 플레이어가 종료되었습니다.")))
         b.load_failed.connect(lambda c, n: self._msg(tr("불러오기 실패: {name} ({code})",
                                                         name=n, code=c), error=True))
         b.error.connect(lambda m: self._msg(m, error=True))
@@ -822,7 +822,7 @@ class MainWindow(QMainWindow):
         host = self.cfg.last_device_host
         if self._auto_tried or self.cm.device is not None or not host:
             return
-        self._msg(tr("{name}을(를) mDNS로 찾지 못해 {host}로 확인합니다…",
+        self._msg(tr("{name}을(를) 자동으로 찾지 못해 {host}로 확인합니다…",
                      name=self.cfg.last_device_name or tr("마지막 기기"), host=host))
         self.cm.add_known_host(host)
         QTimer.singleShot(AUTO_HOST_FALLBACK_MS, self._auto_give_up)
@@ -936,7 +936,7 @@ class MainWindow(QMainWindow):
         self.cfg.save()
         self._set_conn(ST_OK)
         if resume and self.ctrl.recover():              # 자동 이어 재생
-            self._msg(tr("다시 연결됨. 끊긴 위치부터 이어 갑니다."))
+            self._msg(tr("다시 연결됨. 끊긴 위치부터 이어서 재생합니다."))
         elif self.ctrl.info and not self.ctrl.active:
             self._msg(tr("연결됨. 재생 버튼을 누르면 이어서 재생합니다."))
 
@@ -966,7 +966,7 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(RESUME_SCAN_MS, self, self._resume_scan)
         self.ctrl.shutdown()
         self._set_conn(ST_NONE)
-        self._msg(tr("다시 연결하지 못했습니다. 기기가 보이면 [이어서 재생]")
+        self._msg(tr("다시 연결하지 못했습니다. 기기가 보이면 [이어서 재생]을 누르세요.")
                   if self.ctrl.lost_point is not None
                   else tr("기기에 다시 연결하지 못했습니다. [연결]을 눌러 주세요."), error=True)
 
@@ -1009,7 +1009,7 @@ class MainWindow(QMainWindow):
             return
         was_active = self.ctrl.active
         if was_active and not confirm(
-                self, tr("지금 재생 중인 파일을 멈추고 새 파일로 바꾸겠습니까?\n\n{name}",
+                self, tr("재생 중인 파일을 정지하고 새 파일을 재생하겠습니까?\n\n{name}",
                          name=path.name)):
             return
         item = PlaylistItem(path)

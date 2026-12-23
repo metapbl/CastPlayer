@@ -31,7 +31,7 @@
 
 | Light | Dark |
 |---|---|
-| <img src="docs/images/demo-light-en-v4.gif" alt="Connecting to a TV, opening a video, loading it, then seeking and changing audio and subtitles"> | <img src="docs/images/demo-dark-ko-v4.gif" alt="Connecting to a TV, opening a video, loading it, then seeking and changing audio and subtitles"> |
+| <img src="docs/images/demo-light-en-v5.gif" alt="Connecting to a TV, opening a video, loading it, then seeking and changing audio and subtitles"> | <img src="docs/images/demo-dark-ko-v5.gif" alt="Connecting to a TV, opening a video, loading it, then seeking and changing audio and subtitles"> |
 
 Sample thumbnail: Johannes Vermeer, Girl with a Pearl Earring (c. 1665), public domain.
 

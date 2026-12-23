@@ -1606,8 +1606,8 @@ def _plan_style_cases(check: Callable[[str, bool, str], None]) -> None:
         return mw_mod._plan_text(planner_mod.make_plan(i), i).split(" | ")[2]   # pylint: disable=protected-access
     texts = [mp3_text("m.mp4", "mov,mp4,m4a", "h264"), mp3_text("m.mkv", "matroska,webm", "h264"),
              mp3_text("m.avi", "avi", "mpeg4")]
-    check("MP3 음성 표시: mp4 그대로 보낼 때만 '음성 그대로', HLS는 AAC로 변환",
-          texts == ["음성 그대로", "음성 AAC 2ch로 변환", "음성 AAC 2ch로 변환"], f"{texts}")
+    check("MP3 음성 표시: mp4 그대로 보낼 때만 '음성 원본', HLS는 AAC로 변환",
+          texts == ["음성 원본", "음성 AAC 2ch로 변환", "음성 AAC 2ch로 변환"], f"{texts}")
     st = text_style(5.0)
     want = {"backgroundColor": "#FFFFFF00", "foregroundColor": "#FFFFFFFF",
             "edgeType": "OUTLINE", "edgeColor": "#000000FF"}
@@ -2001,7 +2001,7 @@ def _lost_cases(check: Callable[[str, bool, str], None]) -> None:
     r = cm.loads[-1] if cm.loads else None
     check("F6-1 재생 중 끊겼다 다시 연결 → 끊긴 위치·재생 상태로 다시 불러옴",
           lost and len(cm.loads) == 1 and r is not None and _start(r) == 1000.0 and r.autoplay
-          and w.statusBar().currentMessage() == "다시 연결됨. 끊긴 위치부터 이어 갑니다.",
+          and w.statusBar().currentMessage() == "다시 연결됨. 끊긴 위치부터 이어서 재생합니다.",
           f"끊김 표시 {lost}, {_desc(cm)}, {w.statusBar().currentMessage()}")
     _close(w)
 
@@ -2082,7 +2082,7 @@ def _lost_cases(check: Callable[[str, bool, str], None]) -> None:
     QApplication.processEvents()
     auto = ("connect", (dev.uuid,)) in cm.calls
     check("F6-4 다시 연결 기한이 지나면 바로 안내 뒤 송출 정리, 기기가 보여도 자동 연결 안 함 (D137, D139)",
-          text == "다시 연결하지 못했습니다. 기기가 보이면 [이어서 재생]"
+          text == "다시 연결하지 못했습니다. 기기가 보이면 [이어서 재생]을 누르세요."
           and route_gone and _dot(mw_mod.ST_NONE) in w.conn_label.text() and not auto and not cm.loads,
           f"{text}, 송출 {'정리' if route_gone else '유지'}, 자동 연결 {auto}, 요청 {len(cm.loads)}")
     shown = w.btn_connect.text()
@@ -2165,7 +2165,7 @@ def _notice_widths() -> None:
     app = QApplication.instance() or QApplication([])
     assert isinstance(app, QApplication)
     theme.apply_theme(app, "system")
-    text = "다시 연결하지 못했습니다. 기기가 보이면 [이어서 재생]"
+    text = "다시 연결하지 못했습니다. 기기가 보이면 [이어서 재생]을 누르세요."
     for lang in ("ko", "en", "ja", "zh_CN", "es", "ru"):
         i18n.set_language(lang)
         mw_mod.apply_language_font(app)
@@ -2611,7 +2611,7 @@ def _help_cases(check: Callable[[str, bool, str], None]) -> None:
     want = [QKeySequence(k).toString(QKeySequence.SequenceFormat.NativeText) for k in ("Ctrl+O", "F5", "F1", "Ctrl+Q")]
     check("F9-23 지원 형식에 여는 영상 확장자 전부, 안 되는 것은 영상 안 DVB만. 단축키는 이 OS의 표기",
           all(e.lstrip(".") in exts.replace(",", " ").split() for e in mw_mod.VIDEO_EXTS)
-          and all(s in exts for s in ("sup", "idx", "PGS", "VobSub", "영상 안의 DVB"))
+          and all(s in exts for s in ("sup", "idx", "PGS", "VobSub", "내장 DVB 자막"))
           and all(k in keys for k in (*want, "Space", "←", "Shift+클릭")), f"{exts!r}, {keys!r}")
 
     bad = []
@@ -2809,7 +2809,7 @@ def _status_more_cases(check: Callable[[str, bool, str], None]) -> None:
     _cm, ctrl, _ = _fresh(callbacks=CastCallbacks(on_reload=reasons.append))
     ctrl.adjust_subtitle_delay(0.5)
     check("F9-18 자막 싱크를 바꾸면 다시 불러오기 직전에 이유 알림 (D121)",
-          reasons == ["자막 싱크를 반영하려고 다시 불러옵니다."], f"{reasons}")
+          reasons == ["자막 싱크를 적용하기 위해 영상을 다시 불러옵니다."], f"{reasons}")
 
     def badge(win: Any) -> str:
         return "(숨김)" if win.log_badge.isHidden() else win.log_badge.text()
@@ -3505,7 +3505,7 @@ def _ocr_job_cases(check: Callable[[str, bool, str], None]) -> None:
                   f"고름 {key}, {running}, 첫 요청 트랙 {tracks(cm.loads[0])}, 알림 {notes[:3]}")
             check("F5-8 변환이 끝나면 그 위치에서 다시 불러오기 1회, 그 자막이 켜짐, 이유 알림",
                   len(cm.loads) == 2 and tracks(last) == 1 and last.active_track == 1 and _start(last) == 12.0
-                  and why == ["변환한 그림 자막을 붙이려고 다시 불러옵니다."], f"{_desc(cm)}, 알림 {why}")
+                  and why == ["변환한 그림 자막을 적용하기 위해 영상을 다시 불러옵니다."], f"{_desc(cm)}, 알림 {why}")
 
             cm, ctrl, why, _ = run()
             ctrl.select_subtitle(0)
@@ -3788,7 +3788,7 @@ def _bg_subs_cases(check: Callable[[str, bool, str], None]) -> None:
                   len(cm.loads) == 2 and tracks(last) == 1 and last.active_track == 1
                   and _start(last) == 12.0, _desc(cm))
             check("F9-18 뒤에서 추출한 자막을 붙이려 다시 불러오기 직전에 이유 알림 (D121)",
-                  why == ["내장 자막을 붙이려고 다시 불러옵니다."], f"{why}")
+                  why == ["내장 자막을 적용하기 위해 영상을 다시 불러옵니다."], f"{why}")
             cm, ctrl, _ = run("kor", release=True, loading=True)
             n_loading = len(cm.loads)
             cm.loading = False
@@ -3797,7 +3797,7 @@ def _bg_subs_cases(check: Callable[[str, bool, str], None]) -> None:
             on_status(PlaybackState("PLAYING", 12.0, None, None))
             check("F2-18 첫 재생 시작 전에 추출이 끝나면 다시 불러오기는 첫 재생(PLAYING) 뒤로 (D134, 겹친 LOAD는 TV가 실패)",
                   n_loading == 1 and len(cm.loads) == 2 and tracks(cm.loads[-1]) == 1
-                  and why == ["내장 자막을 붙이려고 다시 불러옵니다."],
+                  and why == ["내장 자막을 적용하기 위해 영상을 다시 불러옵니다."],
                   f"시작 전 요청 {n_loading}개, 시작 뒤 {_desc(cm)}, 알림 {why}")
             cm, ctrl, _ = run("eng", release=True)
             ok = ctrl.subs is not None and [t.supported for t in ctrl.subs.tracks] == [True]
@@ -4208,7 +4208,7 @@ GIF_MAX = 2_000_000   # GIF 하나당. README가 빨리 열리도록 (D089, D125
 SCENE_SEC = 1.25      # 장면 하나를 보여 주는 시간
 RESIZE_STEPS, RESIZE_SEC = 6, 0.06   # 창 높이가 바뀌는 사이 장면 수(-1)와 장 당 시간 (D131)
 GIF_MARGIN = 24       # 창 둘레 바탕 여백·그림자 (D131)
-GIF_VERSION = 4       # 그림을 바꾸면 올림: 같은 이름이면 GitHub 이미지 캐시가 옛 그림을 보여 줌 (D130)
+GIF_VERSION = 5       # 그림을 바꾸면 올림: 같은 이름이면 GitHub 이미지 캐시가 옛 그림을 보여 줌 (D130)
 
 
 def make_shots(out: Path) -> int:

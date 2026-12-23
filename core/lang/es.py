@@ -163,7 +163,7 @@ STRINGS: dict[str, str] = {
         'Vídeo',
     '닫기':
         'Cerrar',
-    '그대로 보냄':
+    '원본 송출':
         'Enviado directamente',
     'HLS 변환':
         'HLS',
@@ -173,7 +173,7 @@ STRINGS: dict[str, str] = {
         'Acerca de {app}',
     'IP로 기기 추가':
         'Añadir dispositivo por IP',
-    '크롬캐스트 IP 주소:':
+    '기기 IP 주소:':
         'Dirección IP del Chromecast:',
     '확인 실패':
         'no se pudo comprobar',
@@ -195,17 +195,17 @@ STRINGS: dict[str, str] = {
         'Desconectado',
     '파일':
         'Archivo',
-    '영상 그대로':
+    '영상 원본':
         'vídeo sin cambios',
     '자막 싱크 {sign} 0.5초 (Shift+클릭: 0.1초)':
         'Sincronía de subtítulos {sign}0,5 s (Mayús+clic: 0,1 s)',
-    '{ext} 그대로 보냄':
+    '{ext} 원본 송출':
         '{ext} enviado directamente',
     '{ext} → HLS 변환':
         '{ext} → HLS',
     '{ext} → HLS 재인코딩':
         '{ext} → HLS recodificado',
-    '음성 그대로':
+    '음성 원본':
         'audio sin cambios',
     '음성 AAC 2ch로 변환':
         'audio convertido a AAC estéreo',
@@ -229,8 +229,8 @@ STRINGS: dict[str, str] = {
         'Desactivados',
     '{n}초':
         '{n} s',
-    '{name}을(를) mDNS로 찾지 못해 {host}로 확인합니다…':
-        'No se encontró {name} con mDNS. Comprobando {host}…',
+    '{name}을(를) 자동으로 찾지 못해 {host}로 확인합니다…':
+        'No se encontró {name} automáticamente. Comprobando {host}…',
     '기기를 찾는 중…':
         'Buscando dispositivos…',
     '{ip} 확인 중… 목록에 나타나면 [연결]을 누르세요.':
@@ -265,10 +265,10 @@ STRINGS: dict[str, str] = {
         'No se encontró {name}.',
     '기기를 먼저 찾으세요 (F5).':
         'Busque primero los dispositivos (F5).',
-    '다시 연결됨. 끊긴 위치부터 이어 갑니다.':
+    '다시 연결됨. 끊긴 위치부터 이어서 재생합니다.':
         'Reconectado. Continuando desde donde se detuvo.',
     '기기에 다시 연결하지 못했습니다. [연결]을 눌러 주세요.': 'No se pudo volver a conectar al dispositivo. Pulse [Conectar].',
-    '다시 연결하지 못했습니다. 기기가 보이면 [이어서 재생]': 'No se pudo reconectar. [Reanudar] al ver el dispositivo',
+    '다시 연결하지 못했습니다. 기기가 보이면 [이어서 재생]을 누르세요.': 'No se pudo reconectar. [Reanudar] al ver el dispositivo',
     '이어서 재생': 'Reanudar',
     '파일이 없습니다: {path}':
         'No se encontró el archivo: {path}',
@@ -278,7 +278,7 @@ STRINGS: dict[str, str] = {
         'Error al cargar: {msg}',
     '음성 변경 실패: {msg}':
         'Error al cambiar la pista de audio: {msg}',
-    'TV에서 플레이어가 종료됨':
+    'TV에서 플레이어가 종료되었습니다.':
         'Se cerró el reproductor en el televisor',
     '불러오기 실패: {name} ({code})':
         'Error al cargar: {name} ({code})',
@@ -290,7 +290,7 @@ STRINGS: dict[str, str] = {
         'Todos los archivos',
     '먼저 기기를 연결하세요.':
         'Conecte primero un dispositivo.',
-    '지금 재생 중인 파일을 멈추고 새 파일로 바꾸겠습니까?\n\n{name}':
+    '재생 중인 파일을 정지하고 새 파일을 재생하겠습니까?\n\n{name}':
         '¿Detener el archivo en reproducción y cambiar al nuevo?\n\n{name}',
     '음성 트랙을 바꿨습니다.':
         'Pista de audio cambiada.',
@@ -386,9 +386,9 @@ STRINGS: dict[str, str] = {
     '디버그 로그를 기록하고 있습니다 (-v로 실행).': 'Se está escribiendo un registro de depuración (iniciado con -v).',
     '프로그램을 다시 켜면 이 로그는 지워집니다.': 'Este registro se borra al reiniciar el programa.',
     '누르면 로그 폴더를 엽니다.': 'Pulse para abrir la carpeta de registros.',
-    '내장 자막을 붙이려고 다시 불러옵니다.': 'Recargando para añadir los subtítulos incrustados.',
-    '자막 싱크를 반영하려고 다시 불러옵니다.': 'Recargando para aplicar la sincronía de subtítulos.',
-    '변환한 그림 자막을 붙이려고 다시 불러옵니다.': 'Recargando para añadir los subtítulos de imagen convertidos.',
+    '내장 자막을 적용하기 위해 영상을 다시 불러옵니다.': 'Recargando para añadir los subtítulos incrustados.',
+    '자막 싱크를 적용하기 위해 영상을 다시 불러옵니다.': 'Recargando para aplicar la sincronía de subtítulos.',
+    '변환한 그림 자막을 적용하기 위해 영상을 다시 불러옵니다.': 'Recargando para añadir los subtítulos de imagen convertidos.',
     'TV에서 다른 앱을 쓰고 있습니다. ▶를 누르면 이어서 재생합니다.': 'Otra aplicación está en uso en el televisor. Pulse ▶ para continuar la reproducción.',
     # ---- ui/help.py 도움말 글 (D168) ----
     '빠른 시작':
@@ -405,7 +405,7 @@ STRINGS: dict[str, str] = {
         'Conectar un dispositivo',
     '기기가 목록에 없으면 {menu} → {rescan}를 누르세요. 그래도 없으면 {menu} → {add_ip}에 TV의 IP 주소를 넣고, 목록에 나타난 기기를 골라 {connect}을 누르세요. IP 주소는 TV의 네트워크 설정에서 볼 수 있습니다.':
         'Si su dispositivo no está en la lista, use {menu} → {rescan}. Si sigue sin aparecer, escriba la dirección IP del televisor en {menu} → {add_ip}, elija el dispositivo cuando aparezca en la lista y pulse {connect}. La dirección IP se encuentra en los ajustes de red del televisor.',
-    '재생 중에 연결이 끊겨도 2분 안에 다시 연결되면 보던 자리에서 이어집니다. 그보다 오래 걸리면 재생을 정리하고, 기기가 다시 보일 때 {connect} 버튼이 {resume}으로 바뀝니다. 누르면 끊긴 위치부터 이어집니다. 이 위치는 다른 파일을 열거나 다른 기기에 연결하거나 프로그램을 끄면 잊습니다.':
+    '재생 중에 연결이 끊겨도 2분 안에 다시 연결되면 보던 자리에서 이어집니다. 그보다 오래 걸리면 재생을 종료하고, 기기가 다시 보일 때 {connect} 버튼이 {resume}으로 바뀝니다. 누르면 끊긴 위치부터 이어집니다. 이 위치는 다른 파일을 열거나 다른 기기에 연결하거나 프로그램을 끄면 지워집니다.':
         'Si la conexión se corta durante la reproducción y vuelve en menos de 2 minutos, el vídeo continúa donde estaba. Si tarda más, la reproducción termina y, cuando el dispositivo vuelve a aparecer, el botón {connect} cambia a {resume}. Púlselo para continuar desde donde se cortó. Esta posición se olvida al abrir otro archivo, conectarse a otro dispositivo o cerrar el programa.',
     '{menu} → {disconnect}를 누르면 TV의 재생을 멈추고 연결을 끊습니다. 다시 연결해도 저절로 이어지지 않고, 재생 버튼을 누르면 보던 자리부터 재생합니다.':
         '{menu} → {disconnect} detiene la reproducción en el televisor y corta la conexión. Al volver a conectarse, el vídeo no continúa solo. Pulse el botón de reproducir para seguir donde estaba.',
@@ -415,33 +415,33 @@ STRINGS: dict[str, str] = {
         'Al abrir un archivo, el programa comprueba si el televisor puede reproducirlo y elige el método por sí solo. El método elegido se muestra debajo del nombre del archivo.',
     '{direct}: TV가 바로 재생할 수 있는 mp4입니다. 화질과 소리가 원본 그대로입니다.':
         '{direct}: un mp4 que el televisor puede reproducir directamente. La imagen y el sonido no cambian.',
-    '{remux}: 영상은 그대로 두고 담는 형식을 TV에 맞게 바꿉니다. TV가 재생할 수 있는 영상이 든 mkv, 음성이 Dolby나 DTS인 mp4, 첫 번째가 아닌 음성을 고른 mp4가 여기에 해당합니다. 화질은 그대로이고, 음성은 필요할 때만 바꿉니다.':
+    '{remux}: 영상은 그대로 두고 파일 형식(컨테이너)을 TV에 맞게 변환합니다. TV가 재생할 수 있는 영상이 든 mkv, 음성이 Dolby나 DTS인 mp4, 첫 번째가 아닌 음성을 고른 mp4가 여기에 해당합니다. 화질은 그대로이고, 음성은 필요할 때만 변환합니다.':
         '{remux}: la imagen no cambia, solo se adapta el contenedor al televisor. Se usa con un mkv cuyo vídeo puede reproducir el televisor, un mp4 con audio Dolby o DTS y un mp4 en el que ha elegido una pista de audio distinta de la primera. La calidad de imagen es la misma y el audio se convierte solo cuando hace falta.',
-    '{transcode}: 10비트 H.264나 XviD처럼 TV가 재생하지 못하는 영상을 다시 압축합니다. PC 자원을 많이 쓰고 화질이 조금 낮아집니다. FHD보다 크고 초당 31장이 넘는 영상은 초당 장면 수를 절반으로 줄입니다.':
+    '{transcode}: 10비트 H.264나 XviD처럼 TV가 재생하지 못하는 영상을 재인코딩합니다. PC 자원을 많이 쓰고 화질이 조금 낮아집니다. FHD보다 크고 31fps가 넘는 영상은 프레임 수를 절반으로 줄입니다.':
         '{transcode}: el vídeo que el televisor no puede reproducir, como H.264 de 10 bits o XviD, se vuelve a comprimir. Consume muchos recursos del PC y reduce un poco la calidad de imagen. Los vídeos de más de Full HD con más de 31 fotogramas por segundo se reducen a la mitad de fotogramas.',
     '음성과 자막':
         'Audio y subtítulos',
-    '{audio} 목록에서 다른 음성을 고르면 보던 자리에서 다시 불러오느라 잠깐 끊깁니다. TV에 그대로 보낼 수 없는 음성은 스테레오 AAC로 바꿉니다.':
+    '{audio} 목록에서 다른 음성을 고르면 보던 자리에서 다시 불러오느라 잠깐 끊깁니다. TV에 그대로 보낼 수 없는 음성은 스테레오 AAC로 변환합니다.':
         'Al elegir otra pista en la lista {audio}, el vídeo se vuelve a cargar en la misma posición, por lo que se interrumpe un momento. El audio que no se puede enviar tal cual al televisor se convierte a AAC estéreo.',
-    '{sub} 목록에는 영상 안의 자막과, 같은 폴더에 영상과 같은 이름으로 둔 자막 파일이 나옵니다. 영화.ko.srt처럼 이름에 언어를 적어 두면 언어를 알아봅니다.':
+    '{sub} 목록에는 영상에 들어 있는 내장 자막과, 같은 폴더에 영상과 같은 이름으로 둔 자막 파일이 나옵니다. 영화.ko.srt처럼 이름에 언어를 적어 두면 언어를 알아봅니다.':
         'La lista {sub} muestra los subtítulos incluidos en el vídeo y los archivos de subtítulos de la misma carpeta que tienen el mismo nombre que el vídeo. Si indica el idioma en el nombre, como en pelicula.es.srt, el programa lo reconoce.',
     '화면 언어와 같은 언어의 자막이 있으면 자동으로 켜집니다. 없으면 첫 번째 자막 파일을 켜고, 자막 파일도 없으면 끈 채로 재생합니다. 자막을 끄려면 {off}를 고르세요.':
         'Los subtítulos en el mismo idioma que el programa se activan solos. Si no hay, se usa el primer archivo de subtítulos, y si tampoco hay archivos, los subtítulos quedan desactivados. Para quitarlos, elija {off}.',
-    '{size}를 바꾸면 TV에 바로 보이고, 다음에 켤 때도 그대로입니다.':
+    '{size}를 바꾸면 TV에 바로 보이고, 다음에 켤 때도 유지됩니다.':
         'Los cambios en {size} se ven al momento en el televisor y se conservan la próxima vez que inicie el programa.',
     '{sync}의 − 버튼은 자막을 빨리, + 버튼은 늦게 나오게 합니다. 한 번에 0.5초, Shift를 누른 채 클릭하면 0.1초씩 바뀝니다. 마지막으로 누르고 1.5초 뒤에 영상을 다시 불러오느라 잠깐 끊깁니다. 파일을 다시 열면 0으로 돌아갑니다.':
         'En {sync}, el botón − muestra los subtítulos antes y el botón + los muestra después. Cada clic cambia 0,5 segundos, o 0,1 segundos si mantiene pulsada la tecla Mayús. El vídeo se vuelve a cargar 1,5 segundos después del último clic, por lo que se interrumpe un momento. El valor vuelve a 0 al abrir de nuevo el archivo.',
     '그림 자막':
         'Subtítulos de imagen',
-    '블루레이의 PGS, DVD의 VobSub, sup·idx 파일은 글자가 아니라 그림으로 된 자막입니다. 이런 자막을 고르거나 자동으로 선택되면 글자로 바꿔 보냅니다. idx 파일은 같은 이름의 sub 파일이 옆에 있어야 합니다.':
+    '블루레이의 PGS, DVD의 VobSub, sup·idx 파일은 글자가 아니라 그림으로 된 자막입니다. 이런 자막을 고르거나 자동으로 선택되면 텍스트로 변환해 보냅니다. idx 파일은 같은 이름의 sub 파일이 옆에 있어야 합니다.':
         'Los PGS de Blu-ray, los VobSub de DVD y los archivos sup e idx son subtítulos formados por imágenes, no por texto. Cuando elige uno, o se elige automáticamente, se convierte a texto y se envía. Un archivo idx necesita a su lado el archivo sub con el mismo nombre.',
-    '변환은 재생하는 동안 뒤에서 하고, 영화 한 편에 보통 1~2분 걸립니다. 목록에 진행률이 보이고, 끝나면 영상을 다시 불러와 자막을 켭니다. 변환 중에 다른 자막을 고르면 변환을 멈춥니다.':
+    '변환은 재생하는 동안 백그라운드에서 진행되고, 영화 한 편에 보통 1~2분 걸립니다. 목록에 진행률이 보이고, 끝나면 영상을 다시 불러와 자막을 켭니다. 변환 중에 다른 자막을 고르면 변환을 멈춥니다.':
         'La conversión se hace en segundo plano durante la reproducción y suele tardar de 1 a 2 minutos por película. La lista muestra el progreso. Al terminar, el vídeo se vuelve a cargar y los subtítulos se activan. Si elige otro subtítulo, la conversión se detiene.',
-    '글자가 가끔 틀리거나 말줄임표가 빠질 수 있습니다. 같은 내용의 글자 자막이 있으면 그것을 고르는 편이 정확합니다.':
+    '글자가 가끔 틀리거나 말줄임표가 빠질 수 있습니다. 같은 내용의 텍스트 자막이 있으면 그것을 고르는 편이 정확합니다.':
         'Puede haber alguna letra equivocada o faltar puntos suspensivos. Si hay un subtítulo de texto con el mismo contenido, es más exacto.',
     '영어, 한국어, 중국어, 일본어, 러시아어와 스페인어, 프랑스어, 독일어 같은 여러 유럽 언어를 읽을 수 있습니다. 아랍어, 태국어, 힌디어 등은 읽지 못해 "{nolang}"이 붙고 고를 수 없습니다.':
         'El programa puede leer inglés, coreano, chino, japonés, ruso y muchos idiomas europeos, como español, francés y alemán. No puede leer árabe, tailandés, hindi y algunos otros, que aparecen con "{nolang}" y no se pueden elegir.',
-    '영상 안의 DVB 자막에는 "{unsupported}"이 붙고 고를 수 없습니다. macOS 14와 Intel Mac에서는 그림 자막이 모두 그렇습니다.':
+    '내장 DVB 자막에는 "{unsupported}"이 붙고 고를 수 없습니다. macOS 14와 Intel Mac에서는 그림 자막이 모두 그렇습니다.':
         'Los subtítulos DVB dentro de un vídeo aparecen con "{unsupported}" y no se pueden elegir. En macOS 14 y en los Mac con Intel ocurre lo mismo con todos los subtítulos de imagen.',
     '문제가 생겼을 때':
         'Si algo no funciona',
@@ -459,34 +459,34 @@ STRINGS: dict[str, str] = {
         'Instalación y cortafuegos (README)',
     '문제 알리기 (GitHub Issues)':
         'Informar de un problema (GitHub Issues)',
-    '대부분 바꾸지 않고 보냄':
+    '대부분 원본 유지':
         'Casi siempre se mantiene',
     '불러오기·음성 변경 취소':
         'Cancelar la carga o el cambio de audio',
-    '가장 흔한 형식. H.264나 HEVC 영상이면 대부분 {direct}':
+    '가장 흔한 형식. H.264·HEVC 영상이면 대부분 {direct}':
         'El formato más común. Vídeo H.264 o HEVC: normalmente {direct}',
-    '영화에 많이 쓰는 형식. H.264나 HEVC 영상이면 화질을 유지하며 {remux}':
+    '영화에 많이 쓰는 형식. H.264·HEVC 영상이면 화질 손실 없이 {remux}':
         'Habitual en películas. Vídeo H.264 o HEVC: {remux}, sin cambiar la calidad de imagen',
-    '아이폰이나 카메라로 찍은 영상. mkv와 같음':
+    '아이폰이나 카메라로 촬영한 동영상. mkv와 같은 방식으로 송출':
         'Vídeo grabado con un iPhone o una cámara. Igual que mkv',
-    '방송 녹화나 블루레이 영상. H.264나 HEVC면 mkv와 같고, MPEG-2면 {transcode}':
+    '방송 녹화나 블루레이 영상. H.264·HEVC는 mkv와 같은 방식, MPEG-2는 {transcode}':
         'Grabaciones de TV y Blu-ray. H.264 o HEVC: igual que mkv. MPEG-2: {transcode}',
-    '웹에서 쓰는 형식. VP9이나 AV1 영상이라 {transcode}':
+    '웹에서 쓰는 형식. VP9·AV1 영상이므로 {transcode}':
         'Se usa en la web. El vídeo es VP9 o AV1, por eso: {transcode}',
     '오래된 형식. 대부분 {transcode}':
         'Formatos antiguos. Normalmente {transcode}',
-    'TV에 글자로 표시':
+    '텍스트로 표시':
         'Se muestran en el televisor como texto',
-    '영상 안의 글자 자막':
+    '내장 텍스트 자막':
         'Subtítulos de texto dentro del vídeo',
-    '그림을 글자로 바꿔 표시':
+    '텍스트로 변환해 표시':
         'Las imágenes se convierten a texto',
-    '영상 안의 DVB':
+    '내장 DVB 자막':
         'DVB dentro del vídeo',
-    'mp4를 그대로 보낼 때만 바꾸지 않고, 나머지는 스테레오로 바꿈':
+    'mp4를 원본 송출할 때만 유지, 그 외에는 스테레오로 변환':
         'Se mantiene solo si el mp4 se envía directamente; si no, se convierte a estéreo',
     'Dolby, DTS, FLAC, Opus 등':
         'Dolby, DTS, FLAC, Opus, etc.',
-    '스테레오로 바꿈':
+    '스테레오로 변환':
         'Se convierte a estéreo',
 }

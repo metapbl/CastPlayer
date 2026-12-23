@@ -39,7 +39,7 @@
   - 컨테이너: MP4, WebM, MP2T 등. MKV·AVI는 재생 불가
   - 자막: WebVTT, TTML. CORS 헤더 필요
   - AC-3/E-AC-3는 패스스루라 소리가 안 날 수 있음 → AAC로 변환
-- pychromecast 14.0.10 (https://github.com/home-assistant-libs/pychromecast)
+- pychromecast 14.1.1 (https://github.com/home-assistant-libs/pychromecast)
   - `play_media()`는 `stream_type`을 안 주면 LIVE → BUFFERED 명시 (D002)
   - `play_media(subtitles=...)`는 자막 1개만, `media_info`의 tracks를 덮어씀 → 쓰지 않음 (D019)
   - 채널 연결 시 GET_STATUS 자동 전송. `MediaStatus.update`는 빈 status 목록을 무시
@@ -89,13 +89,13 @@
 | T10 | .ts 키프레임 0개 | ffprobe 줄 끝 `\|` 때문에 K 플래그 파싱 실패 | compact 형식 + 이름 파싱 | keyframes.py |
 | T11 | 연결하면 TV 볼륨이 바뀜 | 연결 직후 `set_volume(cfg.volume)`이 TV 값을 덮어씀 | 그 줄 삭제 (미구현) | D032 |
 | T12 | 남은 일시정지 세션 위 LOAD가 22초 걸리고 PLAYING 뒤 약 8초 정지 | 남은 세션 탓이 아니었음: 연결이 끊겼다 붙은 뒤 TV가 옛 HTTP 연결을 재사용해 생긴 지연 (T26). 남은 세션 위 LOAD는 0.56초 (2026-11-25) | T26 | D135 |
-| T13 | 30초 끊김 뒤 다시 붙는 데 60초가 넘음 | pychromecast 14.0.10은 재연결 실패마다 다음 시도 간격을 2·4·8·16·32초로 두 배씩 늘림(`socket_client.mdns_backoff`). `tries`를 늘려도 간격은 그대로 늘어남 | 포기 신호(DISCONNECTED) 뒤 우리가 마지막 IP로 3초 간격 재시도 (`cast_manager._retry_connect`) | D056, 2026-10-23 원본 확인 |
+| T13 | 30초 끊김 뒤 다시 붙는 데 60초가 넘음 | pychromecast는(14.0.10, 14.1.1도 같음) 재연결 실패마다 다음 시도 간격을 2·4·8·16·32초로 두 배씩 늘림(`socket_client.mdns_backoff`). `tries`를 늘려도 간격은 그대로 늘어남 | 포기 신호(DISCONNECTED) 뒤 우리가 마지막 IP로 3초 간격 재시도 (`cast_manager._retry_connect`) | D056, 2026-10-23 원본 확인 |
 | T14 | 61~90초 사이에 꽂아도 자동으로 다시 연결 안 됨 | 포기 뒤 30초 대기의 자동 연결은 기기 목록이 바뀔 때만 돈다. 목록을 유지(검색 재기동 안 함)하면 기기가 목록에 남아 있어 변화가 없음 | 마지막 IP 재시도 기한을 90초로 늘림 | D059, 2026-10-23 GUI 시험 3차 |
 | T15 | 재생 요청이 "start app CC1AD845 timed out after 10.0 s" | TV에 다른 Android 앱이 떠 있으면 기본 수신 앱 실행이 약 18초 걸림. 앱이 뜬 뒤에도 다시 요청하지 않음 | 수신 앱 실행 대기 30초 (`CastManager.LAUNCH_WAIT`) | D074, 2026-10-23 droptest |
 | T16 | 리모컨으로 탐색한 직후 버퍼링이 판정에 셈됨 | TV 리모컨 탐색은 우리 프로그램을 거치지 않아 `탐색:` 로그가 없음 → `--count-buffering`이 10초 제외를 못 함 | 보류. 판정 로그를 볼 때 `HLS 생산 시작` 위치 점프로 구분 | O109, 2026-10-25 exe 시험 |
 | T17 | 배포 zip의 exe에 지운 줄 알았던 영상 이름이 남음 | zip을 공개 전 정리 커밋보다 먼저 빌드함. 주석은 exe에 안 들어가지만 docstring은 기본 빌드(최적화 없음)에서 들어감 | 릴리스 직전 마지막 코드 커밋 뒤 다시 빌드하고, exe 안 `core`·`ui` 모듈 문자열을 검색(`PyInstaller.archive.readers.CArchiveReader` → `PYZ.pyz`) | D041, 2026-10-27 릴리스 점검 |
 | T18 | GUI 자가검사에서 첫 Space가 일시정지 대신 "재생"으로 가거나, 종료 정리 시험에 HLS 경로가 없음 | 가짜 TV(`_GuiCM`)의 `device`가 None인 채로 `_fresh()`가 `ctrl.play`를 불러 "연결된 기기가 없습니다"로 조용히 실패 (`_route` 없음, `active` 거짓) | 재생 중 상태가 필요한 시험은 `cm.device = _dev()`를 먼저 넣고 `_fresh(cm)` (`_gui(loaded=True)`가 그렇게 함). 결과가 이상하면 출력에 "연결된 기기가 없습니다"가 있는지 본다 | D071, 2026-10-29 작업 2·4 |
-| T19 | 빠른 연속 탐색 중 `Error writing to socket: [SSL] internal error` 뒤 traceback 없이 꺼짐 | pychromecast `SocketClient.send_message`가 잠금 없이 `sendall`. cast-worker와 소켓 스레드(ping·GET_STATUS)가 한 SSL 객체에 동시에 쓰면 OpenSSL 메모리가 깨져 access violation (로컬 TLS로 쓰기 2개 → 5번 중 3번 꺼짐) | `core/cast_manager.py`가 불러올 때 `send_message`를 공용 RLock으로 감쌈. 읽기·쓰기 겹침(통신 깨짐, O106)은 남음 | D073, O111, 2026-11-02 |
+| T19 | 빠른 연속 탐색 중 `Error writing to socket: [SSL] internal error` 뒤 traceback 없이 꺼짐 | pychromecast `SocketClient.send_message`가 잠금 없이 `sendall`. cast-worker와 소켓 스레드(ping·GET_STATUS)가 한 SSL 객체에 동시에 쓰면 OpenSSL 메모리가 깨져 access violation (로컬 TLS로 쓰기 2개 → 5번 중 3번 꺼짐) | pychromecast 14.1.1의 자체 소켓 잠금(읽기·쓰기 모두). 전에 쓰던 우리 `send_message` 감싸기(D073)는 뺌: 라이브러리는 소켓 잠금 → `send_message` 순서라 밖에서 또 잠그면 서로 기다리다 멈춤 | D179, O111, 2026-11-02 |
 | T20 | 자막 싱크를 바꾸면 위치가 잠깐 0:00, 그 사이 좌우키가 0 근처로 탐색 | LOAD 뒤 TV가 이전 세션 IDLE·새 세션 BUFFERING을 위치 0으로 약 2.6초 보낸 뒤에야 시작 위치를 보고 | `CastManager._load_from`: 새 세션이 PLAYING/PAUSED가 될 때까지 `position()`·상태 신호는 요청 시작 위치. 그 사이 탐색은 보내지 않고 마지막 값만 두었다가 재생 시작 뒤 한 번 (BUFFERING 중 SEEK는 TV가 5초 넘게 응답 안 해 거짓 "이동 실패", 이어서 INVALID_REQUEST) | 계획 2026-11-02-reload-position |
 | T21 | 재생 요청 직후 TV가 `LOAD_FAILED`, 앱에는 아무 알림도 없음 | HE-AAC 96kHz 7.1을 복사해 보냄. 오류 코드(`detailedErrorCode`)가 없으면 pychromecast가 `load_media_failed`를 부르지 않음 | 복사 조건 제한(`planner._audio_copy_ok`), IDLE/ERROR로 알림 | D075, 2026-11-04 실기기 |
 | T22 | 밝게 테마에서 창 폭에 따라 버튼 바탕이 흰색↔회색으로 달라 보임 (전에는 테두리도) | 앱이 아니라 디스플레이의 콘텐츠 적응 밝기(CABC 등): 화면 내용(흰 면적)에 따라 밝기를 바꿈. 사용자 화면 영상의 픽셀은 폭과 관계없이 같은 색(#dde1e5 근처) | 코드를 고치기 전에 화면 영상·캡처의 픽셀 색부터 잰다. 같으면 디스플레이 탓. 흰 바탕과 너무 가까운 색은 피함(켜진 버튼은 진한 윤곽, 테마 1.3.0~) | D076, 2026-11-10 사용자 확인 |
@@ -115,12 +115,12 @@
 | T36 | macOS에서 `osascript`로 앱을 끝내면 정상 종료인데도 "User canceled (-128)" 오류가 나옴 | Qt 앱이 종료 요청에 그렇게 답함 | 오류 대신 프로세스가 사라졌는지로 판정 | 2026-12-23 GitHub macOS 확인 |
 
 ## R§5 환경·도구
-- 개발 환경: Windows 11, PowerShell 7, Python 3.15.1 `.venv`(설계 기준 3.11+), PyChromecast 14.0.10, zeroconf 0.151.5, protobuf 7.36.2, PySide6 6.12.0, charset-normalizer 3.5.2 (2026-10-23 확인). PyInstaller 미설치
+- 개발 환경: Windows 11, PowerShell 7, Python 3.15.1 `.venv`(설계 기준 3.11+), PyChromecast 14.1.1, zeroconf 0.151.5, protobuf 7.36.2, PySide6 6.12.0, charset-normalizer 3.5.2 (2026-10-23 확인). PyInstaller 미설치
 - 네트워크: PC 유선, Chromecast 5GHz 무선(유선 불가 위치), 같은 서브넷. 방화벽은 기기를 못 찾을 때만 Python 허용 규칙 추가
 - 인코더 실측: `h264_amf` (nvenc·qsv 실패)
 - 실기기 끊김 시험: PC 랜선을 뽑았다가 다시 꽂는다 (droptest와 달리 실제 끊김). 성공 기준은 D051
 - droptest 원리: `sc._force_recon = True; sc.socketpair[1].send(b"x")` — 실제 원격 끊김과 같은 경로. pychromecast 내부 속성이 없으면 "이 버전에서는 끊김 시험 불가"
-- 쓰기 잠금 (D073): `SocketClient.send_message`를 감쌈. pychromecast를 올리면 소켓 쓰기가 아직 이 함수 한 곳뿐인지(`sendall` 검색), 자가검사 대역이 쓰는 속성(`stop`·`connecting`·`_force_recon`·`_ensure_channel_connected`·`_gen_request_id`·`socket`)이 그대로인지 확인
+- 소켓 잠금 (D179): pychromecast `SocketClient._socket_lock`에 맡김. 올리면 `sendall`·`recv`가 아직 그 잠금 안에만 있는지, 자가검사(O111·O106)가 쓰는 `connecting`·`socket`·`remote_selector_key`·`_read_bytes_from_socket`이 그대로인지 확인
 - 크래시 단서: 소스 실행 때 `.venv\Scripts\python -X faulthandler main.py -v` → 강제 종료 시 터미널에 스레드별 스택. exe에서는 남지 않음. 단 화면 멈춤(응답 없음)은 로그 기록 중이면 exe에서도 로그에 남음 (D077)
 - 음성 2개 시험 파일 만들기: `ffmpeg -i <mp4> -t 600 -map 0:v -map 0:a -map 0:a -c:v copy -c:a:0 copy -c:a:1 aac -b:a:1 128k -filter:a:1 "volume=0.2" <음성 2개>.mp4`
 - 로그 (D070): GUI `logs/castplayer.log`는 옵션 "로그 기록"을 켰을 때만, 실행마다 새로(1MB×3 순환, `castplayer.1.log` 형식), `-v`는 옵션과 무관하게 DEBUG 기록. tools `logs/cast_test_YYYYMMDD_HHMMSS.log`. 기록 중 화면이 10초 넘게 응답 없으면 `Timeout (0:00:10)!` 뒤에 모든 스레드의 호출 위치가 이어진다 (D077)

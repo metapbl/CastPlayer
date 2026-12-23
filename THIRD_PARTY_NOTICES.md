@@ -16,7 +16,7 @@ This list reflects what is actually bundled in the 2026-12-22 build (PyInstaller
 | PySide6 (Qt for Python) and Qt 6 libraries | 6.12.0 | LGPL-3.0-only | https://pyside.org · https://code.qt.io |
 | shiboken6 | 6.12.0 | LGPL-3.0-only | https://pyside.org |
 | zeroconf | 0.151.5 | LGPL-2.1-or-later | https://github.com/python-zeroconf/python-zeroconf |
-| PyChromecast | 14.0.10 | MIT | https://github.com/home-assistant-libs/pychromecast |
+| PyChromecast | 14.1.1 | MIT | https://github.com/home-assistant-libs/pychromecast |
 | protobuf | 7.36.2 | BSD-3-Clause | https://github.com/protocolbuffers/protobuf |
 | ifaddr | 0.2.0 | MIT | https://github.com/pydron/ifaddr |
 | requests | 2.34.2 | Apache-2.0 | https://github.com/psf/requests |

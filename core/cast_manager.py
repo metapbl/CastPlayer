@@ -10,7 +10,6 @@
 """
 from __future__ import annotations
 
-import functools
 import logging
 import queue
 import threading
@@ -48,26 +47,11 @@ from pychromecast.socket_client import (
     CONNECTION_STATUS_LOST,
     ConnectionStatus,
     ConnectionStatusListener,
-    SocketClient,
 )
 
 from .i18n import N_, tr
 
 _LOGGER = logging.getLogger(__name__)
-
-# 소켓 쓰기는 send_message 한 곳뿐인데 잠금이 없어, cast-worker와 소켓 스레드가 겹쳐 쓰면
-# SSL 오류나 traceback 없는 강제 종료가 난다 (O111, R§4 T19). 재귀 호출이 있어 RLock
-_SEND_LOCK = threading.RLock()
-_send_message = SocketClient.send_message
-
-
-@functools.wraps(_send_message)
-def _locked_send_message(self: SocketClient, *args: Any, **kwargs: Any) -> None:
-    with _SEND_LOCK:
-        _send_message(self, *args, **kwargs)
-
-
-SocketClient.send_message = _locked_send_message  # type: ignore[method-assign]
 
 _ACTIVE_STATES = (MEDIA_PLAYER_STATE_PLAYING, MEDIA_PLAYER_STATE_PAUSED,
                   MEDIA_PLAYER_STATE_BUFFERING)
@@ -80,8 +64,9 @@ _NOT_READY = (NotConnected, UnsupportedNamespace, ControllerNotRegistered)
 
 # pychromecast 종료 경합 traceback 억제
 #   소켓 스레드는 stop 직후에도 heartbeat PING을 보낼 수 있는데,
-#   HeartbeatController.ping()은 NotConnected만 잡으므로 PyChromecastStopped가
-#   run()까지 올라가 ERROR + traceback으로 기록됨 (라이브러리 코드 확인, 무해).
+#   HeartbeatController는 NotConnected만 잡으므로 PyChromecastStopped가 올라가
+#   ERROR + traceback으로 기록될 수 있음 (라이브러리 코드 확인, 무해).
+#   14.1.1부터 run()은 조용히 끝내지만 메시지 처리·채널 닫기 중의 것은 여전히 기록함.
 #   PyChromecastStopped는 우리가 disconnect()한 뒤에만 생기므로 항상 소음으로 본다.
 class _StoppedNoiseFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:

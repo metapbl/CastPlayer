@@ -18,6 +18,7 @@ import logging
 import queue
 import os
 import re
+import selectors
 import shutil
 import string       # 자가검사: 번역 {이름} 비교 (F10-4)
 import subprocess   # 명령줄 기록용 list2cmdline
@@ -1478,35 +1479,44 @@ def _paths_cases(check: Callable[[str, bool, str], None]) -> None:
 
 
 def _socket_lock_cases(check: Callable[[str, bool, str], None]) -> None:
-    """O111: 두 스레드가 send_message를 동시에 불러도 sendall이 겹치지 않는다 (R§4 T19).
-    대역은 send_message가 읽는 속성만 둔다 (pychromecast 14.0.10 원본 확인, R§5)."""
-    busy = [0, 0]   # [지금 sendall 안에 있는 수, 최대값]
+    """O111·O106: 보내기·채널 닫기·읽기가 겹쳐도 소켓은 한 번에 하나만 쓰고, 서로 기다리다 멈추지 않는다
+    (R§4 T19). 진짜 SocketClient에 소켓만 대역 (pychromecast 14.1.1 원본 확인, R§5)."""
+    busy = [0, 0]   # [지금 소켓을 쓰는 수, 최대값]
+    done: list[str] = []
 
-    def sendall(_data: bytes) -> None:
+    def use(*_args: Any) -> bytes:
         busy[0] += 1
         busy[1] = max(busy)
-        time.sleep(0.01)
+        time.sleep(0.002)
         busy[0] -= 1
+        return b"x"
 
-    quiet = logging.getLogger("selftest.socket")
-    sc = SimpleNamespace(
-        stop=threading.Event(), connecting=False, _force_recon=False,
-        _ensure_channel_connected=lambda _dest: None, _gen_request_id=lambda: 1,
-        _request_callbacks={}, logger=quiet, heartbeat_controller=SimpleNamespace(logger=quiet),
-        source_id="sender-0", session_id=None, fn=None, host="10.0.0.9", port=8009,
-        socket=SimpleNamespace(sendall=sendall))
+    sc = SocketClient(cast_type="cast", tries=1, timeout=1, retry_wait=1, services=set(), zconf=None)
+    sc.connecting = False
+    sc.socket = SimpleNamespace(sendall=use, recv=use, pending=lambda: 0,      # type: ignore[assignment]
+                                settimeout=lambda _t: None)
+    sc.remote_selector_key = SimpleNamespace(events=selectors.EVENT_READ)      # type: ignore[assignment]
+    # pylint: disable=protected-access
+    jobs: dict[str, Callable[[], Any]] = {
+        "보내기": lambda: sc.send_message("receiver-0", "urn:x-cast:selftest", {}),
+        "채널 닫기": lambda: sc.disconnect_channel("receiver-0"),
+        "읽기": sc._read_bytes_from_socket}
 
-    def send() -> None:
+    def run(name: str) -> None:
         for _ in range(20):
-            SocketClient.send_message(sc, "receiver-0", "urn:x-cast:selftest", {})  # type: ignore[arg-type]
+            jobs[name]()
+        done.append(name)
 
-    ts = [threading.Thread(target=send) for _ in range(2)]
+    ts = [threading.Thread(target=run, args=(n,), daemon=True) for n in jobs]
     for t in ts:
         t.start()
     for t in ts:
-        t.join()
-    check("O111 → send_message 동시 호출 → sendall 겹침 0", busy[1] == 1,
-          f"동시에 {busy[1]}개")
+        t.join(5)
+    sc.selector.close()
+    for s in sc.socketpair:
+        s.close()
+    check("O111·O106 → 보내기·채널 닫기·읽기 동시 → 소켓 사용 겹침 0, 서로 기다리다 멈추지 않음",
+          busy[1] == 1 and len(done) == 3, f"동시에 {busy[1]}개, 끝남 {sorted(done)}")
 
 
 def _log_cases(check: Callable[[str, bool, str], None]) -> None:

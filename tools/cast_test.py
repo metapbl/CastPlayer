@@ -1315,7 +1315,8 @@ def _reconnect_cases(check: Callable[[str, bool, str], None]) -> None:
         ev = run(fails=fails)                    # 기한(0.6초) 안 마지막 시도에서야 돌아옴
         t = [x[0] for x in ev["tries"]]
         frac = (t[-1] - t[0]) / 0.6 if len(t) > 1 else 0.0
-        ok = len(ev["connected"]) == 1 and ev["disconnected"] == 0 and frac >= 0.75
+        need = 0.75 if sys.platform == "win32" else 0.6     # 덜 실패한 만큼 일찍 돌아옴
+        ok = len(ev["connected"]) == 1 and ev["disconnected"] == 0 and frac >= need
         if not ok and fails > 3 and sys.platform != "win32":   # 느린 Mac 실행기는 간격이 밀려 기한을 넘김 → 한 번 덜 실패하고 다시
             return late(fails - 1)
         return ok, f"시도 {len(t)}회, 성공 시점 기한의 {frac:.0%}, 연결 {len(ev['connected'])}회"

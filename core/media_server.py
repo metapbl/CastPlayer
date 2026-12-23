@@ -12,6 +12,7 @@ import logging
 import os
 import re
 import secrets
+import socketserver
 import sys
 import threading
 import time
@@ -64,6 +65,9 @@ class _Server(ThreadingHTTPServer):
     daemon_threads = True
     # Windows의 SO_REUSEADDR는 포트 중복 바인딩을 허용하므로 끈다.
     allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)    # HTTPServer의 이름 조회(getfqdn)는 DNS에 따라 1분 넘게 걸림 (T35)
 
     def handle_error(self, request, client_address):
         if isinstance(sys.exc_info()[1], _CLIENT_GONE):

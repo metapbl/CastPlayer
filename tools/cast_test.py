@@ -2687,6 +2687,17 @@ def _macos_cases(check: Callable[[str, bool, str], None]) -> None:
         check("F11-6 Mac 앱은 설정·로그를 앱 밖(Application Support)에 두고, ffmpeg를 Homebrew 폴더에서도 찾음 (D177)",
               made and data == Path(tmp) / "Library" / "Application Support" / "CastPlayer"
               and asked[0].endswith(":/opt/homebrew/bin:/usr/local/bin"), f"{data.name}, {asked[0][-34:]}")
+    import socket
+    asked_name: list[str] = []
+    getfqdn = socket.getfqdn
+    socket.getfqdn = lambda name="": asked_name.append(name) or "x"   # type: ignore[assignment]
+    srv = MediaServer(port=0)
+    try:
+        srv.start()
+    finally:
+        socket.getfqdn = getfqdn
+        srv.stop()
+    check("서버를 켤 때 컴퓨터 이름을 DNS로 묻지 않음 (느린 DNS에서 창이 늦게 뜸, T35)", not asked_name, f"{asked_name}")
     from PySide6.QtWidgets import QPushButton
     from ui import macos as mac_mod
     runs, titles = [], []

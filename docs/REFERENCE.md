@@ -111,6 +111,7 @@
 | T32 | 꺼낸 VobSub 전체가 최대 0.5초 늦음 (첫 자막이 0.5초보다 이른 파일) | ffmpeg vob 출력이 첫 시각을 0.5초로 맞추려고 전체를 뒤로 미룸 (`-muxpreload`·`-muxdelay 0`으로는 안 꺼짐) | `-avoid_negative_ts disabled` (`ocr_track`) | 2026-12-22 스펙 검토, 첫 자막 0초인 합성 mkv |
 | T33 | macOS에서 꺼진 버튼·글자가 회색이 아니라 검게 보임 | macOS 팔레트의 꺼진 글자색은 반투명 검정인데 `QColor.name()`이 투명도를 버림 | `theme.derive`가 색을 창 바탕에 섞음 | 2026-12-23 GitHub macOS 캡처 |
 | T34 | macOS에서 처음 실행하면 기기를 하나도 못 찾음 | 로컬 네트워크 접근 허용 창이 뜨고, 허용하기 전에는 검색이 막힘 | 창에서 허용. 놓쳤으면 시스템 설정 → 개인정보 보호 및 보안 → 로컬 네트워크. README에 안내 | 2026-12-23 GitHub macOS 캡처(허용 창). 막히는 동작은 실기기에서 확인할 것 |
+| T35 | 켠 뒤 1분 넘게 창이 안 뜸 (macOS 앱에서 70초) | `HTTPServer.server_bind`가 `socket.getfqdn`으로 컴퓨터 이름을 DNS에 물음. 답이 없으면 끝까지 기다림 | `_Server.server_bind`에서 조회를 건너뜀(이름은 쓰지 않음) | 2026-12-24 GitHub Intel Mac 앱 로그 |
 
 ## R§5 환경·도구
 - 개발 환경: Windows 11, PowerShell 7, Python 3.15.1 `.venv`(설계 기준 3.11+), PyChromecast 14.0.10, zeroconf 0.151.5, protobuf 7.36.2, PySide6 6.12.0, charset-normalizer 3.5.2 (2026-10-23 확인). PyInstaller 미설치

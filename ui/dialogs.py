@@ -15,7 +15,7 @@ from core.paths import ffmpeg_path
 from core.proc import NO_WINDOW
 
 APP_NAME = "CastPlayer"
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.5.0"
 
 
 def ask_ip(parent: QWidget) -> str | None:

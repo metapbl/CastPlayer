@@ -1,4 +1,4 @@
-"""메뉴바: [메뉴] [옵션] [정보]. 동작 연결은 MainWindow가 한다."""
+"""메뉴바: [메뉴] [옵션] [도움말]. 동작 연결은 MainWindow가 한다."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -94,8 +94,8 @@ def build_menus(win: QMainWindow, auto_connect: bool, log_file: bool,
     o.addSeparator()
     cache = _add(win, o, N_("캐시 비우기…"))
 
-    i = _menu(bar, N_("정보"))
-    help_ = _add(win, i, N_("도움말"), "F1")   # 단축키·지원 형식 한 창 (D126)
+    i = _menu(bar, N_("도움말"))
+    help_ = _add(win, i, N_("도움말"), "F1")   # 주제별 창 (D168)
     i.addSeparator()
     about = _add(win, i, N_("CastPlayer 정보"))
 

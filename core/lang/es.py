@@ -161,8 +161,6 @@ STRINGS: dict[str, str] = {
         'etc. se convierten a estéreo',
     '송출 방식':
         'Método de envío',
-    '파일을 열면 자동으로 고름':
-        'Se elige automáticamente al abrir un archivo',
     'mp4':
         'mp4',
     'H.264·HEVC 영상 + AAC·MP3 음성':
@@ -352,8 +350,6 @@ STRINGS: dict[str, str] = {
         'Abrir carpeta de registros',
     '캐시 비우기…':
         'Vaciar caché…',
-    '정보':
-        'Ayuda',
     'CastPlayer 정보':
         'Acerca de CastPlayer',
     '시스템 설정 따르기':

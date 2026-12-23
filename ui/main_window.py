@@ -32,7 +32,8 @@ from core.subtitles import OCR_RUNNING, PENDING
 from core.thumbs import thumbnail
 from ui import theme
 from ui.bridge import CastBridge
-from ui.dialogs import APP_NAME, ask_ip, confirm, show_about, show_help
+from ui.dialogs import APP_NAME, ask_ip, confirm, show_about
+from ui.help import HelpWindow
 from ui.menus import build_menus, retranslate_menus
 from ui.tasks import TaskRunner, stop_and_wait
 from ui.tracks import audio_text, subtitle_text
@@ -251,6 +252,7 @@ class MainWindow(QMainWindow):
         self.log_badge.clicked.connect(self._open_logs)
         self.statusBar().addPermanentWidget(self.log_badge)
         self._log_on = False
+        self._help: HelpWindow | None = None
         self._retranslate()
         self.acts = build_menus(self, cfg.auto_connect, cfg.log_file or verbose, cfg.theme, cfg.language)
         self.acts.log_file.setEnabled(not verbose)   # -v는 옵션과 무관하게 기록 → 기록 중으로 보이고 못 바꿈 (D133)
@@ -550,7 +552,7 @@ class MainWindow(QMainWindow):
         a.log_file.toggled.connect(self._toggle_log)
         a.open_logs.triggered.connect(self._open_logs)
         a.clear_cache.triggered.connect(self._clear_cache)
-        a.help.triggered.connect(lambda: show_help(self, VIDEO_EXTS))
+        a.help.triggered.connect(self._show_help)
         a.about.triggered.connect(lambda: show_about(self, self.ctrl.detector.get(0)))
 
         # M·S는 버튼이 비활성이어도 단축키가 동작하므로 연결 상태를 직접 확인
@@ -562,6 +564,31 @@ class MainWindow(QMainWindow):
                         ("S", lambda: self._connected and self._stop()),
                         ("Escape", self.tasks.cancel)):
             QShortcut(QKeySequence(key), self).activated.connect(fn)
+
+    def _show_help(self) -> None:
+        """도움말 창은 하나, 본 창을 막지 않음. 대화상자가 떠 있으면 열지 않음 (D172)."""
+        if QApplication.activeModalWidget() is not None:
+            return
+        if self._help is None:
+            self._help = HelpWindow(self, VIDEO_EXTS, self._shortcuts)
+        self._help.show()
+        self._help.raise_()
+        self._help.activateWindow()
+
+    def _shortcuts(self) -> list[tuple[str, str]]:
+        """도움말의 단축키 표: (이 OS의 키 표기, 설명). 메뉴 단축키는 메뉴에서 읽는다."""
+        def key(k: str | QKeySequence) -> str:
+            seq = QKeySequence(k)
+            return {"Left": "←", "Right": "→", "Up": "↑", "Down": "↓"}.get(
+                seq.toString(), seq.toString(QKeySequence.SequenceFormat.NativeText))
+        a = self.acts
+        return [(key("Space"), tr("재생 / 일시정지")),
+                (f"{key('Left')} / {key('Right')}", tr("5초 뒤로 / 앞으로")),
+                (f"{key('Up')} / {key('Down')}", tr("볼륨 ±5%")),
+                (key("M"), tr("음소거 전환")), (key("S"), tr("정지 (TV 플레이어 종료)")),
+                (key(a.open_file.shortcut()), tr("파일 열기")), (key(a.rescan.shortcut()), tr("기기 다시 찾기")),
+                (key(a.help.shortcut()), tr("도움말")), (key(a.quit.shortcut()), tr("프로그램 종료")),
+                (tr("Shift+클릭"), tr("자막 싱크 버튼을 0.1초 단위로"))]
 
     # ================= 상태 반영 =================
     def _msg(self, text: str, error: bool = False) -> None:
@@ -1185,6 +1212,8 @@ class MainWindow(QMainWindow):
         self._fill_tracks()
         self._show_plan()
         self._show_log(self._log_on)
+        if self._help is not None:
+            self._help.retranslate()
 
     def _toggle_log(self, on: bool) -> None:
         err = self._set_log(on)
@@ -1219,5 +1248,7 @@ class MainWindow(QMainWindow):
         self.cfg.window_geometry = bytes(self.saveGeometry().toBase64().data()).decode()
         self.cfg.save()
         self._poll.stop()
+        if self._help is not None:
+            self._help.close()
         self.statusBar().showMessage(tr("종료 중… (정지 → TV 플레이어 종료 → 연결 해제)"))
         e.accept()          # 실제 정리는 main.py finally

@@ -1,5 +1,5 @@
 # 주제별 도움말과 macOS 소스 실행 (D168~D173)
-Status: draft | Started: 2026-12-23 | Source: PRD F9(F9-20·23~25), F11, §2.1·§2.3·§2.6·§5·§6 (D168~D173)
+Status: active | Started: 2026-12-23 | Source: PRD F9(F9-20·23~25), F11, §2.1·§2.3·§2.6·§5·§6 (D168~D173)
 
 Goal: F1을 누르면 주제 8개짜리 도움말 창이 뜨고, 열어 둔 채 본 창을 쓸 수 있다. macOS 14 이상에서 README 순서대로 설치해 `python main.py`로 실행하면 Windows처럼 TV로 송출된다(그림 자막은 macOS 15 이상 + Apple Silicon에서만). 끝나면 1.5.0 배포물이 준비된다.
 Structure:
@@ -14,10 +14,10 @@ Global constraints: core는 Qt를 import하지 않는다(D003). 화면 문장은
 Test seam: 화면 없는 Qt로 띄운 `MainWindow`(가짜 TV)의 메뉴·F1과 그 결과로 뜬 창. macOS 전용 동작은 `sys.platform`과 외부 명령을 가로채 Windows에서 먼저 보고, 실제 동작은 GitHub 실행기와 실기기에서 본다.
 
 ## Tasks
-- [ ] 1. 도움말 창의 틀: 왼쪽 주제 목록 + 오른쪽 글, 비모달, 메뉴 이름 — `ui/help.py > HelpWindow`, `ui/menus.py`, `ui/main_window.py` (D168, D172)
+- [x] 1. 도움말 창의 틀: 왼쪽 주제 목록 + 오른쪽 글, 비모달, 메뉴 이름 — `ui/help.py > HelpWindow`, `ui/menus.py`, `ui/main_window.py` (D168, D172)
   - 먼저 실패하는 시험 F9-20(고침)·F9-24: F1로 열림, 본 창이 막히지 않음, 두 번 열어도 하나, 대화상자가 떠 있으면 안 열림, Esc로 닫힘, 본 창을 닫으면 함께 닫힘, 언어·테마를 바꾸면 글과 색이 바뀌고 고른 주제 유지
   - 이 작업에서는 지금 있는 내용(송출 방식, 지원 형식, 단축키)만 세 주제의 글로 옮김. 단축키 글자는 앱에 등록된 키에서 `NativeText`로 읽음(F9-23의 확장자·단축키 부분)
-  - Check: `.venv\Scripts\python -m tools.cast_test --selftest` → 전부 통과. 라이트·다크 창을 그림으로 확인
+  - Check: `.venv\Scripts\python -m tools.cast_test --selftest` → 전부 통과. 라이트·다크 창을 그림으로 확인 — 2026-12-23 209/209, 두 테마 확인
 - [ ] 2. 도움말 글 8개 주제와 번역 — `ui/help.py > 주제 글`, `core/lang/*.py` 5개 (after: 1)
   - 순서(help.md §4): 한국어 글 작성 → 문장마다 동작·숫자를 코드와 대조(문맥 없는 subagent, 코드 위치를 적음) → 실제 창 그림으로 사용자 승인(F9-25) → 승인된 글로 5개 언어 번역 → 커밋
   - 꼭 넣을 것: 화면에 안 보이는 기능(끌어다 놓기, Shift+클릭), 원본 파일을 바꾸지 않는다는 것, 로그가 다시 켜면 지워지는 것, 정지하면 TV 앱이 끝나는 것, ffmpeg 설치와 방화벽은 README 해당 절로 링크

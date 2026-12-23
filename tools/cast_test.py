@@ -2352,7 +2352,7 @@ def _ui_cases(check: Callable[[str, bool, str], None]) -> None:
 def _hangul_texts(w: Any) -> list[str]:
     """창에 보이는 글자(라벨·버튼·풍선 도움말·콤보 항목·메뉴) 중 한글이 든 것.
     기기 이름(데이터)과 언어 메뉴의 "한국어"(각 언어 자기 이름, D086)는 뺌."""
-    from PySide6.QtWidgets import QAbstractButton, QComboBox, QLabel, QWidget
+    from PySide6.QtWidgets import QAbstractButton, QComboBox, QWidget
     from core.i18n import LANGUAGES
     found: list[str] = []
     for c in [w, *w.findChildren(QWidget)]:
@@ -2524,18 +2524,7 @@ def _thumb_cases(check: Callable[[str, bool, str], None]) -> None:
               slot_min <= 80 and big and abs(tw - fw) <= 2 and th >= 250 and none_full,
               f"윗칸 최소 {slot_min}px, 위아래 {big}, 썸네일 {tw}×{th}, 파일 이름 너비 {fw}, 그림 없음 {none_full}")
 
-    from ui.dialogs import build_help
-    w, *_ = _gui()
-    keys = w.acts.help.shortcut().toString()
-    d = build_help(w, mw_mod.VIDEO_EXTS)
-    texts = [lb.text() for lb in d.findChildren(QLabel)]
-    chips = [lb.text() for lb in d.findChildren(QLabel) if lb.objectName() == "chip"]
-    d.deleteLater()
-    _close(w)
-    check("F9-20 정보 → 도움말(F1) 한 창에 단축키·지원 형식, 영상 칩은 여는 확장자 전부 (D126)",
-          keys == "F1" and "단축키" in texts and "지원 형식" in texts and "Ctrl" in texts
-          and all(e.lstrip(".") in chips for e in mw_mod.VIDEO_EXTS),
-          f"단축키 {keys}, 칩 {len(chips)}개")
+    _help_cases(check)
 
     # D128: 화면 없는 Qt에는 Windows 글꼴이 없어 실제 글리프는 못 봄 → 글꼴 목록 순서만 확인
     app = QApplication.instance()
@@ -2550,6 +2539,72 @@ def _thumb_cases(check: Callable[[str, bool, str], None]) -> None:
     check("F10-6 일본어·중국어 화면은 그 언어 글꼴(Windows·macOS)을 앞에, 시스템 글꼴을 끝에. 다른 언어는 시스템 글꼴만 (D128)",
           got["ja"] == [*mw_mod.LANG_FONTS["ja"], sys_fam] and got["zh_CN"] == [*mw_mod.LANG_FONTS["zh_CN"], sys_fam]
           and got["en"] == got["ko"] == [sys_fam], f"{got}")
+
+
+def _help_pages(d: Any) -> dict[str, str]:
+    """도움말 창의 {주제: 보이는 글}. 목록을 하나씩 골라 읽는다."""
+    pages = {}
+    for i in range(d.topics.count()):
+        d.topics.setCurrentRow(i)
+        pages[d.topics.item(i).text()] = d.browser.toPlainText()
+    return pages
+
+
+def _help_cases(check: Callable[[str, bool, str], None]) -> None:
+    """도움말 창 F9-20·F9-23·F9-24 (D168, D172)."""
+    from PySide6.QtGui import QKeySequence
+    from PySide6.QtWidgets import QDialog
+    from ui.help import HelpWindow
+    w, *_ = _gui()
+
+    def opened() -> list[Any]:
+        return [d for d in w.findChildren(HelpWindow) if d.isVisible()]
+    box = QDialog(w)
+    box.setModal(True)
+    box.show()
+    w.acts.help.trigger()
+    blocked = not opened()
+    box.close()
+    w.activateWindow()
+    QTest.keyClick(w, Qt.Key.Key_F1)
+    first = opened()
+    w.acts.help.trigger()
+    again = opened()
+    free = bool(first) and not first[0].isModal() and QApplication.activeModalWidget() is None
+    if first:
+        _wait_for(lambda: QApplication.activeWindow() is first[0], 1.0)   # 그 전의 Esc는 본 창이 받음
+        QTest.keyClick(first[0], Qt.Key.Key_Escape)
+    esc = not opened()
+    w.acts.help.trigger()
+    d = opened()[0]
+    menu = [a.text() for a in w.menuBar().actions()]
+    check("F9-20 F1·도움말 메뉴 → 도움말 창 하나, 본 창을 막지 않음, 대화상자가 떠 있으면 안 열림, Esc로 닫힘 (D168, D172)",
+          blocked and len(first) == 1 and again == first and free and esc and menu == ["메뉴", "옵션", "도움말"],
+          f"대화상자 중 막음 {blocked}, 열린 수 {len(first)}→{len(again)}, 막지 않음 {free}, Esc {esc}, 메뉴 {menu}")
+
+    pages = _help_pages(d)
+    exts, keys = pages.get("지원 형식", ""), pages.get("단축키", "")
+    want = [QKeySequence(k).toString(QKeySequence.SequenceFormat.NativeText) for k in ("Ctrl+O", "F5", "F1", "Ctrl+Q")]
+    check("F9-23 지원 형식에 여는 영상 확장자 전부, 안 되는 것은 영상 안 DVB만. 단축키는 이 OS의 표기",
+          all(e.lstrip(".") in exts.replace(",", " ").split() for e in mw_mod.VIDEO_EXTS)
+          and all(s in exts for s in ("sup", "idx", "PGS", "VobSub", "영상 안의 DVB는 안 됨"))
+          and all(k in keys for k in (*want, "Space", "←", "Shift+클릭")), f"{exts!r}, {keys!r}")
+
+    d.topics.setCurrentRow(1)
+    before = (d.topics.count(), d.browser.toHtml())
+    w._set_language("en")                               # pylint: disable=protected-access
+    en = (d.windowTitle(), d.topics.currentRow(), _HANGUL.search(" ".join(_help_pages(d).values())))
+    d.topics.setCurrentRow(1)
+    w._set_language("ko")                               # pylint: disable=protected-access
+    html = d.browser.toHtml()
+    d.browser.setHtml("")
+    theme.notifier.changed.emit()
+    check("F9-24 도움말이 열린 채 언어·테마를 바꾸면 글이 바로 바뀌고 고른 주제 유지 (D172)",
+          en[0] == "Help" and en[1] == 1 and en[2] is None and before == (d.topics.count(), html)
+          and d.browser.toHtml() == html, f"{en}, 주제 {before[0]}개")
+    w.close()
+    check("F9-20 본 창을 닫으면 도움말 창도 닫힘", not d.isVisible(), "")
+    _close(w)
 
 
 def _cancel_cases(check: Callable[[str, bool, str], None]) -> None:
@@ -3213,9 +3268,8 @@ def _ocr_text_cases(check: Callable[[str, bool, str], None]) -> None:
 
 
 def _ocr_ui_cases(check: Callable[[str, bool, str], None]) -> None:
-    """그림 자막 목록 글자·고를 수 있음·진행률, 도움말 칩 (D146, D150)."""
+    """그림 자막 목록 글자·고를 수 있음·진행률 (D146, D150)."""
     import core.subtitles as subs_mod
-    from ui.dialogs import build_help
     from ui.tracks import subtitle_text
     w, _cm, ctrl, _bridge = _gui(loaded=True)
     ctrl.info = SimpleNamespace(path=Path("selftest.mkv"), duration=6000.0, audio=())
@@ -3252,13 +3306,7 @@ def _ocr_ui_cases(check: Callable[[str, bool, str], None]) -> None:
     txt = subtitle_text(SubtitleTrack("ext:m.kor.sup", "m.kor.sup", "ko", True, (Cue(0.0, 1.0, "a"),),
                                       external=True, image=True))
     check("변환한 외부 그림 자막은 파일 이름·줄 수", txt == "한국어 · m.kor.sup · 1줄", txt)
-    d = build_help(w, mw_mod.VIDEO_EXTS)
-    chips = [lb.text() for lb in d.findChildren(QLabel) if lb.objectName() == "chip"]
-    no = [lb.text() for lb in d.findChildren(QLabel) if lb.objectName() == "nochip"]
-    d.deleteLater()
     _close(w)
-    check("도움말 지원 형식: PGS·VobSub·sup·idx는 지원 칩, 안 되는 것은 영상 안 DVB만 (D146, D161)",
-          {"PGS", "VobSub", "sup", "idx"} <= set(chips) and no == ["✕ DVB"], f"지원 {chips[-6:]}, 안 됨 {no}")
 
 
 def _ocr_job_cases(check: Callable[[str, bool, str], None]) -> None:

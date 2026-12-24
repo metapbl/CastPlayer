@@ -1,14 +1,15 @@
 # Arche Light/Dark 테마 — PySide6 6.8 이상 (QStyleHints.setColorScheme). 고대비 감지는 6.10 이상.
-# Arche Light/Dark 테마 2.0.3. Copyright (c) 2026 metapbl. MIT License.
+# Arche Light/Dark 테마 2.1.2. Copyright (c) 2026 metapbl. MIT License.
 # 창별 QSS 는 @이름 으로 적어 qss() 로 바꾼다.
 # 색은 실행 중 OS 의 팔레트에서 읽는다. TOKENS 는 시스템에 없는 의미 색의 기준값뿐이다.
 # 설정 저장은 앱이 맡는다. 이 모듈은 mode 값만 받는다.
 
+import atexit
 import re
 import zlib
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, Qt, QTemporaryDir, QTimer, Signal
+from PySide6.QtCore import QDir, QEvent, QObject, Qt, QTemporaryDir, QTimer, Signal
 from PySide6.QtGui import QColor, QKeyEvent, QPalette
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -213,16 +214,18 @@ _ICON_SVG = {
     "down": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5" fill="none" '
     'stroke="@text2" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 }
-_icon_dir: QTemporaryDir | None = None  # 앱이 끝나면 Qt 가 폴더째 지운다
+_icon_dir: QTemporaryDir | None = None
 
 
 def icon_path(kind: str) -> Path:
     """지금 색의 아이콘(check, radio, dot, dot_sel, dot_off, up, down) 파일. 색마다 파일 이름이 달라 Qt 의 이미지 캐시와 섞이지 않는다."""
     global _icon_dir
-    if _icon_dir is None:
-        _icon_dir = QTemporaryDir()
+    if _icon_dir is None or not Path(_icon_dir.path()).is_dir():  # 켜 둔 동안 정리 프로그램이 지웠으면 다시 만든다
+        # 이름을 정해 둔다: Qt 기본값에는 앱 이름이 들어가 / 나 : 가 있으면 만들지 못한다
+        _icon_dir = QTemporaryDir(QDir.tempPath() + "/theme-icons-XXXXXX")
         if not _icon_dir.isValid():
             raise RuntimeError(f"Cannot create a temporary folder for theme icons: {_icon_dir.errorString()}")
+        atexit.register(_icon_dir.remove)  # 모듈에 남은 객체는 앱이 끝나도 Qt 가 폴더를 지우지 않는다
     svg = qss(_ICON_SVG[kind])
     path = Path(_icon_dir.path()) / f"{kind}_{zlib.crc32(svg.encode()):08x}.svg"
     if not path.exists():
@@ -361,7 +364,7 @@ QToolTip { background: @raised; color: @text; border: 1px solid @line2; padding:
 
 def app_qss() -> str:
     """앱 전체에 거는 공통 위젯 스타일."""
-    return qss(re.sub(r"%(\w+)%", lambda m: icon_path(m.group(1)).as_posix(), _APP_QSS))
+    return re.sub(r"%(\w+)%", lambda m: icon_path(m.group(1)).as_posix(), qss(_APP_QSS))  # 경로 속 @ 를 색 이름으로 읽지 않게 나중에
 
 
 def _paint(app: QApplication, restyle: bool) -> None:

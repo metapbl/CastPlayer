@@ -28,7 +28,7 @@ from core.i18n import N_, language, set_language, startup_language, tr
 from core.paths import app_dir, cache_dir
 from core.planner import Mode, Plan, PlanError
 from core.player import PlaybackController
-from core.playlist import Playlist, PlaylistItem
+from core.playlist import PlaylistItem
 from core.probe import MediaInfo
 from core.subtitles import OCR_RUNNING, PENDING
 from core.thumbs import thumbnail
@@ -236,7 +236,6 @@ class MainWindow(QMainWindow):
         self.cfg, self.cm, self.ctrl, self.bridge = cfg, cm, ctrl, bridge
         self._set_log = set_log
         self.tasks = TaskRunner(self)
-        self.playlist = Playlist()
         self._conn = ST_NONE
         self._state = "IDLE"               # 수신기 플레이어 상태
         self._last_pos = 0.0
@@ -1015,7 +1014,6 @@ class MainWindow(QMainWindow):
                          name=path.name)):
             return
         item = PlaylistItem(path)
-        self.playlist.set_single(item)
         self.cfg.last_folder = str(path.parent)
         self.cfg.save()
         self._set_title(path.name)

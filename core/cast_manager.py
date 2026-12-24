@@ -123,7 +123,7 @@ class CastCallbacks:
     on_disconnected: Callable[[], None] | None = None
     on_media_status: Callable[[PlaybackState], None] | None = None
     on_volume: Callable[[float, bool], None] | None = None
-    on_finished: Callable[[], None] | None = None          # 연속재생 훅
+    on_finished: Callable[[], None] | None = None          # 끝까지 재생함
     on_load_failed: Callable[[int, str], None] | None = None
     on_app_closed: Callable[[], None] | None = None        # TV 쪽에서 앱 종료됨
     on_error: Callable[[str], None] | None = None

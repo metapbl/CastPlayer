@@ -4643,7 +4643,7 @@ def run(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         on_disconnected=on_disconnected,
         on_volume=lambda v, m: print(f"[볼륨] {v:.2f}{' (음소거)' if m else ''}"),
         on_media_status=on_status,
-        on_finished=lambda: print("[재생 완료] (연속재생 훅)"),
+        on_finished=lambda: print("[재생 완료]"),
         on_load_failed=on_load_failed,
         on_app_closed=lambda: print("[수신 앱 종료됨]"),
         on_error=on_error,

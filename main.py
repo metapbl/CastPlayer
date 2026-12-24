@@ -15,6 +15,7 @@ import faulthandler
 import logging
 import shutil
 import sys
+import time
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
@@ -181,6 +182,10 @@ def cleanup(cm: CastManager, ctrl: PlaybackController, server: MediaServer) -> N
     ctrl.shutdown()
     server.stop()
     shutil.rmtree(cache_dir(), ignore_errors=True)   # 추출한 자막은 실행 안에서만 씀 (D117)
+    end = time.monotonic() + 3.0
+    while cache_dir().exists() and time.monotonic() < end:   # 취소한 자막 ffmpeg가 멈출 때까지(약 0.5초) 파일이 잠겨 있음
+        time.sleep(0.1)
+        shutil.rmtree(cache_dir(), ignore_errors=True)
 
 
 if __name__ == "__main__":

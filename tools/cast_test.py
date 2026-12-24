@@ -2261,11 +2261,13 @@ def _log_slow_close_cases(check: Callable[[str, bool, str], None]) -> None:
     (tmp_cache / "subtitles" / "x.json").write_text("{}", encoding="utf-8")
     saved_cache = main_mod.cache_dir
     main_mod.cache_dir = lambda: tmp_cache
+    held = open(tmp_cache / "subtitles" / "x.sup", "wb")   # 취소한 ffmpeg는 0.5초쯤 뒤에 멈춤
+    threading.Timer(0.5, held.close).start()
     try:
         main_mod.cleanup(cm, ctrl, SimpleNamespace(stop=lambda: stopped.append(True)))
     finally:
         main_mod.cache_dir = saved_cache
-    check("F2-17 종료 정리 뒤 cache 폴더 없음 (D117)", not tmp_cache.exists(), f"남음 {tmp_cache.exists()}")
+    check("F2-17 종료 정리 뒤 cache 폴더 없음, 자막 변환을 막 취소해 파일이 열려 있어도 (D117)", not tmp_cache.exists(), f"남음 {tmp_cache.exists()}")
     check("F3-6 창을 닫은 뒤 정리 → 수신 앱 종료·HLS 세션 닫기·경로 해제·서버 종료",
           cm.names() == ["shutdown"] and session.closed and route in srv.unregistered
           and not ctrl.active and stopped == [True],

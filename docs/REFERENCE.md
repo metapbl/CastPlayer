@@ -120,6 +120,7 @@
 - 인코더 실측: `h264_amf` (nvenc·qsv 실패)
 - 실기기 끊김 시험: PC 랜선을 뽑았다가 다시 꽂는다 (droptest와 달리 실제 끊김). 성공 기준은 D051
 - droptest 원리: `sc._force_recon = True; sc.socketpair[1].send(b"x")` — 실제 원격 끊김과 같은 경로. pychromecast 내부 속성이 없으면 "이 버전에서는 끊김 시험 불가"
+- 랜선 없이 30초 불통 흉내 (2026-12-24): droptest를 부르는 임시 스크립트에서 `drop_connection` 뒤 30초 동안 `socket.create_connection`은 시간 초과로, `MediaServer.lookup`은 대기로 바꾸고 `Monitor.wait` 제한을 40초 늘린다. 연결은 곧바로 끊으므로 하트비트로 끊김을 알아채는 과정은 보지 못함
 - 소켓 잠금 (D179): pychromecast `SocketClient._socket_lock`에 맡김. 올리면 `sendall`·`recv`가 아직 그 잠금 안에만 있는지, 자가검사(O111·O106)가 쓰는 `connecting`·`socket`·`remote_selector_key`·`_read_bytes_from_socket`이 그대로인지 확인
 - 크래시 단서: 소스 실행 때 `.venv\Scripts\python -X faulthandler main.py -v` → 강제 종료 시 터미널에 스레드별 스택. exe에서는 남지 않음. 단 화면 멈춤(응답 없음)은 로그 기록 중이면 exe에서도 로그에 남음 (D077)
 - 음성 2개 시험 파일 만들기: `ffmpeg -i <mp4> -t 600 -map 0:v -map 0:a -map 0:a -c:v copy -c:a:0 copy -c:a:1 aac -b:a:1 128k -filter:a:1 "volume=0.2" <음성 2개>.mp4`

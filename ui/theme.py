@@ -1,5 +1,5 @@
 # Arche Light/Dark 테마 — PySide6 6.8 이상 (QStyleHints.setColorScheme). 고대비 감지는 6.10 이상.
-# Arche Light/Dark 테마 2.1.2. Copyright (c) 2026 metapbl. MIT License.
+# Arche Light/Dark 테마 2.1.3. Copyright (c) 2026 metapbl. MIT License.
 # 창별 QSS 는 @이름 으로 적어 qss() 로 바꾼다.
 # 색은 실행 중 OS 의 팔레트에서 읽는다. TOKENS 는 시스템에 없는 의미 색의 기준값뿐이다.
 # 설정 저장은 앱이 맡는다. 이 모듈은 mode 값만 받는다.

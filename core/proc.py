@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import os
 import subprocess
+from collections import deque
 
 _LOGGER = logging.getLogger(__name__)
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -11,6 +12,15 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 class LoadCancelled(Exception):
     """사용자가 불러오기를 취소함 (D099). 진행 알림(on_progress) 자리에서 던진다."""
+
+
+def drain_tail(stream, tail: deque[str]) -> None:
+    """stderr를 계속 읽어 마지막 줄만 보관 (파이프가 차서 멈추는 것 방지)."""
+    for raw in iter(stream.readline, b""):
+        line = raw.decode("utf-8", "replace").rstrip()
+        if line:
+            tail.append(line)
+
 
 if os.name == "nt":
     import ctypes

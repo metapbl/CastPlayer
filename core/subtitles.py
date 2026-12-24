@@ -27,7 +27,7 @@ from typing import Callable
 from .i18n import N_, language, tr
 from .paths import cache_dir, ffmpeg_path
 from .probe import MediaInfo, SubtitleStream
-from .proc import NO_WINDOW, bind_to_job, read_bytes
+from .proc import NO_WINDOW, bind_to_job, drain_tail, read_bytes
 
 _LOGGER = logging.getLogger(__name__)
 _CACHE_VERSION = 1
@@ -116,17 +116,20 @@ class SubtitleTrack:
 
 # ================= 문자 인코딩 =================
 def read_text(path: Path) -> str:
-    """UTF-16 BOM → UTF-8(BOM 포함) → CP949 → charset-normalizer 순으로 판별."""
+    """UTF-16 BOM → UTF-8(BOM 포함) → 조금 깨진 UTF-8 → CP949 → charset-normalizer 순으로 판별."""
     raw = path.read_bytes()
     if raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
         return raw.decode("utf-16", "replace")
     if raw.startswith(codecs.BOM_UTF8):
         return raw[3:].decode("utf-8", "replace")
-    for enc in ("utf-8", "cp949"):
-        try:
-            return raw.decode(enc)
-        except UnicodeDecodeError:
-            pass
+    text = raw.decode("utf-8", "replace")
+    bad, wide = text.count("\ufffd"), sum(c > "\x7f" for c in text)   # wide는 깨진 글자 포함
+    if bad * 10 <= wide:       # ASCII가 아닌 글자의 10%까지만 깨짐 → 조금 손상된 UTF-8. 다른 인코딩은 거의 다 깨짐
+        return text
+    try:
+        return raw.decode("cp949")
+    except UnicodeDecodeError:
+        pass
     try:
         from charset_normalizer import from_bytes
         best = from_bytes(raw).best()
@@ -409,13 +412,6 @@ def _cache_file(path: Path, kind: str = "") -> Path:
     return cache_dir() / "subtitles" / (hashlib.sha1(key.encode("utf-8")).hexdigest() + ".json")
 
 
-def _drain(stream, tail: deque[str]) -> None:
-    for raw in iter(stream.readline, b""):
-        line = raw.decode("utf-8", "replace").rstrip()
-        if line:
-            tail.append(line)
-
-
 def progress_pct(sec: float, duration: float, read: int, size: int) -> int:
     """읽은 양 기준 %, 알 수 없으면 자막 시각 기준 (D115). 자막 시각은 듬성한 트랙 때문에 멈춘 듯 보임."""
     by_time = sec * 100 / duration if duration > 0 else 0
@@ -434,7 +430,7 @@ def _run_with_progress(cmd: list[str], duration: float,
     bind_to_job(proc)
     assert proc.stdout is not None   # PIPE로 열었음
     tail: deque[str] = deque(maxlen=5)
-    drain = threading.Thread(target=_drain, args=(proc.stderr, tail),
+    drain = threading.Thread(target=drain_tail, args=(proc.stderr, tail),
                              name="sub-stderr", daemon=True)
     drain.start()
     try:
@@ -500,7 +496,7 @@ def extract_embedded(info: MediaInfo, streams: list[SubtitleStream],
         _LOGGER.debug("자막 캐시 사용: %s", cf.name)
         return cached
 
-    tmp = cf.parent / (cf.stem + ".tmp")
+    tmp = cf.parent / f"{cf.stem}-{threading.get_ident()}.tmp"   # 취소 중인 앞 추출과 겹치지 않게
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir(parents=True, exist_ok=True)
     try:

@@ -43,7 +43,7 @@ def config_path() -> Path:
     return app_dir() / "config.json"
 
 
-# 키프레임 분석 캐시 등
+# 추출·변환한 자막 캐시
 def cache_dir() -> Path:
     return app_dir() / "cache"
 

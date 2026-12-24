@@ -59,7 +59,7 @@ from core.planner import Mode, PlanError
 from core.player import PlaybackController
 from core.playlist import PlaylistItem
 from core.probe import AudioStream, MediaInfo, ProbeError, VideoStream
-from core.subtitles import Cue, SubtitleSet, SubtitleTrack, text_style
+from core.subtitles import Cue, SubtitleSet, SubtitleTrack, read_text, text_style
 import ui.main_window as mw_mod     # 자가검사: 화면 없는 창 (D071), 대기 시간·대화창 대역 교체
 from ui import theme
 from ui.bridge import CastBridge
@@ -840,6 +840,20 @@ def _manager_cases(check: Callable[[str, bool, str], None]) -> None:
         except Exception as err:  # pylint: disable=broad-except
             ok, detail = False, f"예외: {err!r}"
         check(name, ok, detail)
+
+    def add_host():
+        added, closed = [], []
+        cm._browser = SimpleNamespace(host_browser=SimpleNamespace(add_hosts=added.extend),
+                                      stop_discovery=lambda: closed.append("검색"))
+        cm._zconf = SimpleNamespace(close=lambda: closed.append("zeroconf"))
+        saved, cm.start_discovery = cm.start_discovery, lambda: None
+        try:
+            cm.add_known_host("192.0.2.10")
+        finally:
+            cm.start_discovery, cm._browser, cm._zconf = saved, None, None
+        return added == ["192.0.2.10"] and not closed, f"추가 {added}, 닫음 {closed}"
+
+    case("연결된 채 IP로 기기 추가 → 검색을 닫지 않음 (닫으면 끊긴 뒤 다시 연결이 끝없이 헛돎)", add_host)
 
     def ask_retry():
         ctl = _FakeCtl(fails=3)
@@ -1967,6 +1981,14 @@ def _media_cases(check: Callable[[str, bool, str], None]) -> None:
           early == 0 and len(cm.loads) == 1 and _start(cm.loads[0]) == 300.0 and len(synced) == 1
           and ctrl.subs.delay(1) == 1.5 and w.sync_label.text() == "+1.5초",
           f"대기 전 {early}번, {_desc(cm)}, {w.sync_label.text()}, {synced}")
+    stopping, before = [], len(cm.loads)
+    saved_stop, cm.stop = cm.stop, lambda then=None: stopping.append(then)   # TV가 정지하는 데 시간이 걸림
+    ctrl.adjust_subtitle_delay(0.5, wait=0.1)
+    ctrl.stop()
+    time.sleep(0.3)                            # qWait는 예약 스레드를 막음
+    cm.stop = saved_stop
+    check("F5-3 자막 싱크를 바꾸고 바로 정지 → 다시 불러오지 않음", len(stopping) == 1 and len(cm.loads) == before,
+          f"정지 {len(stopping)}번, 정지 뒤 재생 요청 {len(cm.loads) - before}번")
     _close(w)
 
     v = VideoStream(0, "h264", "High", 41, 1920, 1080, "yuv420p", Fraction(24), "avc1")
@@ -3801,6 +3823,26 @@ def _keyframe_index_cases(check: Callable[[str, bool, str], None]) -> None:
         check("F2-10 자막 추출 중 취소 → 취소 예외, 자막 캐시 파일 없음 (D099)",
               raised and after == before, f"예외 {raised}, 새 파일 {len(after - before)}개")
 
+        real_run, runs = subs_mod._run_with_progress, []   # pylint: disable=protected-access
+
+        def overlap(cmd, *args):
+            real_run(cmd, *args)
+            runs.append(cmd)
+            if len(runs) == 1:                 # 첫 추출이 끝나기 전에 같은 파일을 또 추출
+                again = threading.Thread(target=subs_mod.extract_embedded, args=(info, list(info.subtitles)))
+                again.start()
+                again.join()
+                subs_mod._cache_file(withsub).unlink(missing_ok=True)   # pylint: disable=protected-access
+
+        subs_mod._run_with_progress = overlap  # pylint: disable=protected-access
+        try:
+            cues = subs_mod.extract_embedded(info, list(info.subtitles))
+        finally:
+            subs_mod._run_with_progress = real_run   # pylint: disable=protected-access
+            subs_mod._cache_file(withsub).unlink(missing_ok=True)   # pylint: disable=protected-access
+        check("같은 파일의 자막 추출이 겹쳐도 서로의 임시 파일을 지우지 않음",
+              len(runs) == 2 and [len(c) for c in cues.values()] == [1], f"{len(runs)}번 추출, {cues}")
+
 
 # ===================== 내장 자막 뒤에서 추출 (F2-12~14, F5-7, D107~D112) =====================
 def _bg_subs_cases(check: Callable[[str, bool, str], None]) -> None:
@@ -4091,7 +4133,41 @@ def _i18n_cases(check: Callable[[str, bool, str], None]) -> None:
             cfg = AppConfig.load()
         finally:
             config_mod.config_path = saved_path
+        text, got = '{"server_port": 9000, "last_folder": "영화"}', {}
+        config_mod.config_path = lambda: path
+        try:
+            for name, raw in (("BOM", text.encode("utf-8-sig")), ("ANSI", text.encode("cp949")), ("목록", b"[]")):
+                path.write_bytes(raw)
+                try:
+                    got[name] = AppConfig.load().server_port
+                except Exception as err:  # pylint: disable=broad-except
+                    got[name] = repr(err)
+        finally:
+            config_mod.config_path = saved_path
+        ports = {}
+        for port in (70000, "8765"):
+            server = MediaServer(port=port, bind="127.0.0.1")  # pyright: ignore[reportArgumentType]  # 손으로 고친 설정
+            try:
+                server.start()
+            except Exception as err:  # pylint: disable=broad-except
+                ports[port] = type(err).__name__
+        sub = Path(tmp) / "broken.srt"
+        line = "1\n00:00:01,000 --> 00:00:02,000\n안녕하세요, 집에 갑시다.\n\n" * 40
+        sub.write_bytes(line.encode("utf-8") + b"\xec\x95\n")
+        utf8 = read_text(sub)
+        sub.write_bytes(line.encode("cp949"))
+        cp949 = read_text(sub)
+        spanish = "1\n00:00:01,000 --> 00:00:02,000\nEstamos aquí para ver la casa.\n\n" * 40
+        sub.write_bytes(spanish.encode("latin-1"))   # 거의 ASCII라 UTF-8로 읽어도 깨진 글자가 적음
+        latin = read_text(sub)
     check("config: language 없는 파일 → \"system\"", cfg.language == "system", cfg.language)
+    check("config: 메모장 등으로 고친 파일(BOM)은 읽고, 못 읽는 인코딩·내용은 기본값으로 켜짐",
+          got == {"BOM": 9000, "ANSI": 8765, "목록": 8765}, f"{got}")
+    check("config: 쓸 수 없는 server_port → 포트 안내(RuntimeError)로 끝남",
+          ports == {70000: "RuntimeError", "8765": "RuntimeError"}, f"{ports}")
+    check("F5-5 UTF-8 자막에 깨진 바이트가 있어도 나머지 글자는 그대로, CP949·Latin-1은 전처럼 읽음",
+          utf8.startswith(line) and cp949 == line and latin == spanish,
+          f"{utf8[:50]!r}, {cp949[:50]!r}, {latin[:60]!r}")
     _i18n_key_cases(check)
 
 

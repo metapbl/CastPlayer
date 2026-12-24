@@ -224,10 +224,14 @@ class CastManager(MediaStatusListener, CastStatusListener):
         self._browser.start_discovery()
 
     def add_known_host(self, host: str) -> None:
-        """mDNS가 막힌 환경용: IP 수동 추가 후 검색 재시작."""
+        """mDNS가 막힌 환경용: IP 수동 추가 후 검색 재시작. 연결돼 있으면 재시작하지 않고 주소만 더함."""
         if host in self._known_hosts:
             return
         self._known_hosts.append(host)
+        if self._browser and self._cast is not None:
+            # 연결된 기기는 끊기면 이 zeroconf로 다시 찾음. 닫으면 pychromecast가 끝없이 헛돎 (T37)
+            self._browser.host_browser.add_hosts([host])      # 30초 안에 확인
+            return
         if self._browser:
             self._browser.stop_discovery()
             self._browser = None

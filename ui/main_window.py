@@ -1270,8 +1270,7 @@ class MainWindow(QMainWindow):
         if self.ctrl.active or not confirm(
                 self, tr("자막 추출 캐시를 지우겠습니까?\n(다음에 열 때 다시 만듭니다)")):
             return
-        for sub in ("keyframes", "subtitles"):
-            shutil.rmtree(cache_dir() / sub, ignore_errors=True)
+        shutil.rmtree(cache_dir() / "subtitles", ignore_errors=True)
         self._msg(tr("캐시를 비웠습니다."))
 
     # ================= 종료 =================

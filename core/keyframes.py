@@ -1,4 +1,4 @@
-"""영상 키프레임 시각 목록 (REMUX HLS 조각 경계용) + 디스크 캐시.
+"""영상 키프레임 시각 목록 (REMUX HLS 조각 경계용).
 
 시각은 파일 시작 시각(format start_time) 기준 상대값(초).
 ffmpeg -ss, -copyts -start_at_zero 출력도 같은 기준이므로 그대로 조각 시작점으로 쓴다.
@@ -15,7 +15,7 @@ from typing import Callable
 
 from .i18n import tr
 from .paths import ffprobe_path
-from .proc import NO_WINDOW, bind_to_job
+from .proc import NO_WINDOW, bind_to_job, drain_tail
 
 _LOGGER = logging.getLogger(__name__)
 # ffprobe가 오류로 끝나도 전체 길이의 이 비율 이상 읽었으면 결과 사용 (TS 끝 손상 등)
@@ -50,14 +50,6 @@ def _start_time(path: Path) -> float:
     return _num(r.stdout.decode("ascii", "replace").strip()) or 0.0
 
 
-def _drain(stream, tail: deque[str]) -> None:
-    """stderr를 계속 읽어 마지막 줄만 보관 (파이프가 차서 멈추는 것 방지)."""
-    for raw in iter(stream.readline, b""):
-        line = raw.decode("utf-8", "replace").rstrip()
-        if line:
-            tail.append(line)
-
-
 def keyframes(path: Path, duration: float,
               on_progress: Callable[[int], None] | None = None) -> list[float]:
     """키프레임 시각 목록. MKV·MP4는 파일 안 목차만 읽고(D098), 목차가 없거나 못 믿으면
@@ -88,7 +80,7 @@ def _scan_keyframes(path: Path, base: float, duration: float,
     bind_to_job(proc)
     assert proc.stdout is not None   # PIPE로 열었음
     tail: deque[str] = deque(maxlen=5)
-    drain = threading.Thread(target=_drain, args=(proc.stderr, tail),
+    drain = threading.Thread(target=drain_tail, args=(proc.stderr, tail),
                              name="kf-stderr", daemon=True)
     drain.start()
 

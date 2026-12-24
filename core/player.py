@@ -497,6 +497,9 @@ class PlaybackController:
     def _stop_subs(self) -> None:
         """정지·새 파일·사용자 연결 해제·종료·재연결 포기 (D110). 끊긴 동안은 부르지 않는다."""
         with self._lock:
+            if self._delay_timer is not None:      # 정지하는 사이 싱크 반영이 새로 재생하지 않게
+                self._delay_timer.cancel()
+                self._delay_timer = None
             job, self._sub_job = self._sub_job, None
             ocr = self._ocr_job is not None
             self._cancel_ocr()

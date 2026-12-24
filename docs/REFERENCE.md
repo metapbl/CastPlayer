@@ -12,7 +12,7 @@
 - `core/paths.py` — `app_dir()`(frozen이면 exe 폴더), `bin_dir`, `ffmpeg_path`, `ffprobe_path`, `config_path`, `cache_dir`. 로그 폴더 함수는 없고 `main.py`·`main_window._open_logs`가 `app_dir()/"logs"`를 직접 씀
 - `core/config.py` — `AppConfig`(server_port 8765, last_device_uuid/name/host, known_hosts, volume, subtitle_scale, auto_connect, debug_log). `known_hosts`는 사용자가 추가한 IP만, `last_device_host`는 mDNS 실패 시 힌트
 - `core/proc.py` — `NO_WINDOW`, `bind_to_job`(Job Object KILL_ON_CLOSE)
-- `core/media_server.py` — `FileResource`(Range 지원), `HlsResource`(get(name)→(data, mime)|None), `BytesResource`·`StreamResource`(사용처 없음, 유지). `register(res, prefix) -> "/prefix/<token>"`. CORS, `SLOW_SEND`=5초 넘는 조각 전송은 "← 느림"
+- `core/media_server.py` — `FileResource`(Range 지원), `HlsResource`(get(name)→(data, mime)|None), `register(res, prefix) -> "/prefix/<token>"`. CORS, `SLOW_SEND`=5초 넘는 조각 전송은 "← 느림"
 - `core/cast_manager.py` — pychromecast 래퍼
   - 상수: `CONNECT_TIMEOUT`=15, `CMD_TIMEOUT`=5, `READY_WAIT`=5, `LOAD_WAIT`=15, `CLOSE_LOAD_WAIT`=3
   - 공개 명령(큐, 비동기): connect, disconnect, play_media, pause, resume, seek, set_subtitle, set_text_style, check_session, stop, set_volume, set_muted
@@ -24,10 +24,10 @@
 - `core/planner.py` — `COPY_AUDIO={aac, mp3}`, `pick_audio`(None이면 default 플래그 → 첫 트랙), `make_plan`(규칙은 PRD §3 F2)
 - `core/probe.py` — `probe() -> MediaInfo`, `check_pts_order`(B프레임 h264/hevc 앞 5초 pts가 저장 순서대로만 증가하면 `pts_broken`)
 - `core/encoders.py` — nvenc → qsv → amf → libx264 감지(720p 0.5초 시험, 20초 제한)
-- `core/keyframes.py` — ffprobe compact 출력을 이름으로 파싱, 캐시 `cache/keyframes/<sha1>.json`(키: 버전|경로|크기|mtime), 98% 이상 읽으면 사용
+- `core/keyframes.py` — ffprobe compact 출력을 이름으로 파싱, 98% 이상 읽으면 사용 (디스크 캐시 없음, D103)
 - `core/transcoder.py` — `build_args`(`-copyts -start_at_zero`, 영상 복사 탐색 +0.25초, `MOVFLAGS`=frag_keyframe+empty_moov+default_base_moof+frag_discont+delay_moov, `-use_editlist 0`), `FFmpegProcess`(1회 실행, stderr 마지막 20줄)
 - `core/hls.py` — `SEG_LEN`=6, `WAIT_AHEAD`=3, `MAX_AHEAD`=10, `MEMORY_LIMIT`=512MB, `WAIT_TIMEOUT`=30. `fixed_timeline`(TRANSCODE), `keyframe_timeline`(REMUX). `HlsSession.get(name)`: init은 조각 0부터, 처음 받은 init만 사용(재시작한 ffmpeg의 init은 달라도 버림), tfdt 보정 없음(.ts 탐색 때 영상 첫 tfdt가 약 1.9초 늦지만 체감 문제 없음, D145)
-- `core/subtitles.py` — 인코딩 판별 UTF-16 BOM → UTF-8 BOM → UTF-8 → CP949 → charset-normalizer, SRT/SMI/ASS 파서, `SubtitleSet.auto_select`, `text_style(scale)`
+- `core/subtitles.py` — 인코딩 판별 UTF-16 BOM → UTF-8 BOM → UTF-8(ASCII가 아닌 글자의 10%까지 깨진 것 포함) → CP949 → charset-normalizer, SRT/SMI/ASS 파서, `SubtitleSet.auto_select`, `text_style(scale)`
 - `core/player.py` — `PlaybackController`: load, play, seek, set_audio, select_subtitle, set_subtitle_scale, adjust_subtitle_delay(wait), `mark_lost`/`recover`/`forget_lost`(세대 번호 `_lost_gen`), stop, shutdown
 - `ui/main_window.py` — 상수 `AUTO_HOST_FALLBACK_MS`=8000, `RECONNECT_WINDOW`=30, `SEEK_STEP`=5, `SEEK_COALESCE_MS`=300, `VOL_STEP`=5. 연결 흐름: `_connect`, `_connect_selected`(`_reconnect_uuid=None`), `_on_connected`(resume이면 `ctrl.recover()`), `_on_lost`, `_on_disconnected`(곧바로 `ctrl.shutdown()` → `cm.rescan()`), `_reconnect_timeout`
 - `ui/widgets.py` — `SeekSlider`(드래그 중 미리보기, 키보드 포커스 없음), `fmt_time`. `ui/dialogs.py` — `APP_VERSION`. `ui/help.py` — 도움말 창과 주제 8개 글(D168). `ui/macos.py` — macOS 아이콘, 도움말 메뉴 등록(D170)
@@ -113,6 +113,7 @@
 | T34 | macOS에서 처음 실행하면 기기를 하나도 못 찾음 | 로컬 네트워크 접근 허용 창이 뜨고, 허용하기 전에는 검색이 막힘 | 창에서 허용. 놓쳤으면 시스템 설정 → 개인정보 보호 및 보안 → 로컬 네트워크. README에 안내 | 2026-12-23 GitHub macOS 캡처(허용 창). 막히는 동작은 실기기에서 확인할 것 |
 | T35 | 켠 뒤 1분 넘게 창이 안 뜸 (macOS 앱에서 70초) | `HTTPServer.server_bind`가 `socket.getfqdn`으로 컴퓨터 이름을 DNS에 물음. 답이 없으면 끝까지 기다림 | `_Server.server_bind`에서 조회를 건너뜀(이름은 쓰지 않음) | 2026-12-24 GitHub Intel Mac 앱 로그 |
 | T36 | macOS에서 `osascript`로 앱을 끝내면 정상 종료인데도 "User canceled (-128)" 오류가 나옴 | Qt 앱이 종료 요청에 그렇게 답함 | 오류 대신 프로세스가 사라졌는지로 판정 | 2026-12-23 GitHub macOS 확인 |
+| T37 | 연결된 채 IP로 기기를 추가한 뒤 끊기면 다시 연결되지 않고 "연결 끊김"이 끝없이 반복됨 | mDNS로 찾은 기기는 끊기면 검색에 쓴 zeroconf로 주소를 다시 찾음. 닫혀 있으면 pychromecast가 기다리지 않고 재시도하고 포기(DISCONNECTED)도 알리지 않음 | 연결 중에는 검색을 닫지 않음. `add_known_host`는 `host_browser.add_hosts`로 주소만 더함 (`rescan`도 연결 중에는 그대로 둠) | 2026-12-24 실제 SocketClient로 재현, 15초에 약 126만 번 |
 
 ## R§5 환경·도구
 - 개발 환경: Windows 11, PowerShell 7, Python 3.15.1 `.venv`(설계 기준 3.11+), PyChromecast 14.1.1, zeroconf 0.151.5, protobuf 7.36.2, PySide6 6.12.0, charset-normalizer 3.5.2 (2026-10-23 확인). PyInstaller 미설치

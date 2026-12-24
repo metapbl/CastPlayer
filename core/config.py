@@ -32,8 +32,10 @@ class AppConfig:
         if not path.exists():
             return cls()
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+            data = json.loads(path.read_text(encoding="utf-8-sig"))   # 메모장 등이 붙인 BOM 허용
+            if not isinstance(data, dict):
+                raise ValueError("설정이 {} 형식이 아님")   # 로그 전용
+        except (OSError, ValueError):   # JSON 오류와 UTF-8이 아닌 파일 포함
             _LOGGER.warning("config.json 읽기 실패, 기본값 사용", exc_info=True)
             return cls()
         allowed = {f.name for f in fields(cls)}

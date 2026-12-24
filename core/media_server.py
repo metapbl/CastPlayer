@@ -1,9 +1,7 @@
 """크롬캐스트용 경량 HTTP 서버.
 
 - FileResource  : 로컬 파일, Range(206) 지원 → 크롬캐스트 자체 seek 가능
-- BytesResource : 메모리 데이터 (WebVTT 자막 등)
-- StreamResource: 길이 미정 실시간 스트림 (사용처 없음)
-- HlsResource   : /hls/<token>/<name> 하위 요청 처리 (HLS VOD)
+- HlsResource   : /<prefix>/<token>/<name> 하위 요청 처리 (HLS VOD, WebVTT 자막)
 모든 응답에 CORS 헤더 포함 (자막 요구사항).
 """
 from __future__ import annotations
@@ -19,8 +17,8 @@ import time
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import BinaryIO, Callable, Literal
-from urllib.parse import parse_qs, urlsplit
+from typing import Callable, Literal
+from urllib.parse import urlsplit
 
 from .i18n import tr
 
@@ -39,26 +37,13 @@ class FileResource:
 
 
 @dataclass(frozen=True)
-class BytesResource:
-    data: bytes
-    mime: str
-
-
-@dataclass(frozen=True)
-class StreamResource:
-    """open_stream(query) -> read()/close()를 가진 바이너리 스트림."""
-    open_stream: Callable[[dict[str, str]], BinaryIO]
-    mime: str
-
-
-@dataclass(frozen=True)
 class HlsResource:
     """경로 아래 이름(master.m3u8, seg_3.m4s 등)을 get(name)으로 처리.
     get은 (data, mime) 또는 None(404)을 반환하며, 조각 생성을 기다리느라 블로킹될 수 있음."""
     get: Callable[[str], tuple[bytes, str] | None]
 
 
-Resource = FileResource | BytesResource | StreamResource | HlsResource
+Resource = FileResource | HlsResource
 
 
 class _Server(ThreadingHTTPServer):
@@ -108,7 +93,7 @@ class MediaServer:
             return
         try:
             self._httpd = _Server((self._bind, self.port), _make_handler(self))
-        except OSError as err:
+        except (OSError, OverflowError, TypeError) as err:   # 뒤의 둘은 config.json에 잘못 적은 포트
             raise RuntimeError(tr("포트 {port}를 열 수 없습니다: {err}", port=self.port, err=err)) from err
         self._thread = threading.Thread(
             target=self._httpd.serve_forever, kwargs={"poll_interval": 0.5},
@@ -202,13 +187,8 @@ def _make_handler(server: MediaServer):
             try:
                 if isinstance(res, FileResource):
                     self._serve_file(res, head)
-                elif isinstance(res, BytesResource):
-                    self._serve_bytes(res, head)
-                elif isinstance(res, HlsResource):
-                    self._serve_hls(res, sub, head)
                 else:
-                    query = {k: v[0] for k, v in parse_qs(parts.query).items()}
-                    self._serve_stream(res, head, query)
+                    self._serve_hls(res, sub, head)
             except _CLIENT_GONE:
                 _LOGGER.debug("클라이언트 연결 종료: %s", parts.path)
                 self.close_connection = True
@@ -253,15 +233,6 @@ def _make_handler(server: MediaServer):
                     self.wfile.write(chunk)
                     remaining -= len(chunk)
 
-        def _serve_bytes(self, res: BytesResource, head: bool) -> None:
-            self.send_response(200)
-            self._cors()
-            self.send_header("Content-Type", res.mime)
-            self.send_header("Content-Length", str(len(res.data)))
-            self.end_headers()
-            if not head:
-                self.wfile.write(res.data)
-
         def _serve_hls(self, res: HlsResource, name: str, head: bool) -> None:
             """조각 전송 계측: 준비(생산 대기)·전송 시간, 속도, 전송 중 끊김.
             전송 시간은 데이터를 OS에 넘긴 시점 기준이라 실제보다 약간 짧게 나올 수 있다."""
@@ -299,20 +270,5 @@ def _make_handler(server: MediaServer):
                             "전송: %s %.1fMB, 준비 %.2f초 + 전송 %.2f초 (%.1fMbps)%s",
                             name, size / 1e6, t1 - t0, dt, size * 8 / 1e6 / max(dt, 1e-3),
                             " ← 느림" if slow else "")
-
-        def _serve_stream(self, res: StreamResource, head: bool,
-                          query: dict[str, str]) -> None:
-            self.send_response(200)
-            self._cors()
-            self.send_header("Content-Type", res.mime)
-            self.end_headers()                       # 길이 미정 → 연결 종료로 끝 표시 (end_headers가 close)
-            if head:
-                return
-            stream = res.open_stream(query)
-            try:
-                while chunk := stream.read(CHUNK):
-                    self.wfile.write(chunk)
-            finally:
-                stream.close()
 
     return Handler

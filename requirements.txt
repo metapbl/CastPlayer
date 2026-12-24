@@ -1,5 +1,5 @@
 pychromecast==14.1.1   # 내부 동작에 기대므로 시험한 버전만 (D174, D179)
-PySide6>=6.7
+PySide6_Essentials>=6.7   # QtCore·QtGui·QtWidgets만 씀 (웹 엔진·PDF 등 빼기)
 charset-normalizer
 # 그림 자막 OCR (D146, D153). pgsrip은 opencv-python을 요구하지만 RapidOCR의 headless판 하나만 쓰려고
 # 따로 설치한다: pip install --no-deps pgsrip==0.4.0. 아래는 pgsrip이 import할 때 필요한 것

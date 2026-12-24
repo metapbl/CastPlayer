@@ -3939,7 +3939,8 @@ def _bg_subs_cases(check: Callable[[str, bool, str], None]) -> None:
             ctrl.play(0.0)
             again = [t.note for t in ctrl.subs.tracks] if ctrl.subs else []
             gate.set()
-            _until(lambda: not ctrl.extracting_subs, 3.0)
+            # 작업이 끝난 표시는 목록보다 먼저 바뀌므로 목록을 기다림
+            _until(lambda: any(t.supported for t in ctrl.subs.tracks) if ctrl.subs else False, 3.0)
             done = [t.supported for t in ctrl.subs.tracks] if ctrl.subs else []
             check("F2-15 추출 중 정지 → 다시 재생하면 재생 요청 먼저, 추출 다시 시작 (D116)",
                   len(cm.loads) > n0 and again == ["추출 중"] and done == [True],

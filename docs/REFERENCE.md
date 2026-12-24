@@ -113,7 +113,8 @@
 | T34 | macOS에서 처음 실행하면 기기를 하나도 못 찾음 | 로컬 네트워크 접근 허용 창이 뜨고, 허용하기 전에는 검색이 막힘 | 창에서 허용. 놓쳤으면 시스템 설정 → 개인정보 보호 및 보안 → 로컬 네트워크. README에 안내 | 2026-12-23 GitHub macOS 캡처(허용 창). 막히는 동작은 실기기에서 확인할 것 |
 | T35 | 켠 뒤 1분 넘게 창이 안 뜸 (macOS 앱에서 70초) | `HTTPServer.server_bind`가 `socket.getfqdn`으로 컴퓨터 이름을 DNS에 물음. 답이 없으면 끝까지 기다림 | `_Server.server_bind`에서 조회를 건너뜀(이름은 쓰지 않음) | 2026-12-24 GitHub Intel Mac 앱 로그 |
 | T36 | macOS에서 `osascript`로 앱을 끝내면 정상 종료인데도 "User canceled (-128)" 오류가 나옴 | Qt 앱이 종료 요청에 그렇게 답함 | 오류 대신 프로세스가 사라졌는지로 판정 | 2026-12-23 GitHub macOS 확인 |
-| T37 | 연결된 채 IP로 기기를 추가한 뒤 끊기면 다시 연결되지 않고 "연결 끊김"이 끝없이 반복됨 | mDNS로 찾은 기기는 끊기면 검색에 쓴 zeroconf로 주소를 다시 찾음. 닫혀 있으면 pychromecast가 기다리지 않고 재시도하고 포기(DISCONNECTED)도 알리지 않음 | 연결 중에는 검색을 닫지 않음. `add_known_host`는 `host_browser.add_hosts`로 주소만 더함 (`rescan`도 연결 중에는 그대로 둠) | 2026-12-24 실제 SocketClient로 재현, 15초에 약 126만 번 |
+| T37 | 연결된 채 IP로 기기를 추가한 뒤 끊기면 다시 연결되지 않고 "연결 끊김"이 끝없이 반복됨 | mDNS로 찾은 기기는 끊기면 검색에 쓴 zeroconf로 주소를 다시 찾음. 닫혀 있으면 pychromecast가 기다리지 않고 재시도하고 포기(DISCONNECTED)도 알리지 않음 | 연결 중에는 검색을 닫지 않음. `add_known_host`는 `host_browser.add_hosts`로 주소만 더함 (`rescan`도 연결 중에는 그대로 둠) | 2026-12-24 실제 SocketClient로 재현, 15초에 약 126만 번. 이 PC 안의 가짜 Chromecast로 고친 뒤 확인: 20초 끊김에 LOST 1번, 4.3초 만에 다시 연결 |
+| T38 | `PySide6`·`PySide6_Addons` 등을 pip로 지운 뒤 QtCore를 불러오지 못함(DLL 오류). 빌드는 성공으로 끝나지만 Qt 플러그인이 빠짐 | 지운 패키지들이 `PySide6_Essentials`와 같은 파일을 함께 갖고 있어 그 몫까지 지워짐 | 지운 뒤 `pip install --force-reinstall --no-deps PySide6_Essentials==<버전> shiboken6==<버전>`. 새로 만든 `.venv`는 해당 없음 | 2026-12-24 개발 `.venv` |
 
 ## R§5 환경·도구
 - 개발 환경: Windows 11, PowerShell 7, Python 3.15.1 `.venv`(설계 기준 3.11+), PyChromecast 14.1.1, zeroconf 0.151.5, protobuf 7.36.2, PySide6 6.12.0, charset-normalizer 3.5.2 (2026-10-23 확인). PyInstaller 미설치
